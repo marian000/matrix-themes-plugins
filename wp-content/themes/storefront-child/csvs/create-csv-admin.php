@@ -56,6 +56,35 @@ if (!$html) {
 
 $items_table = stripslashes($_POST['items_table']);
 
+// Butonul "Send Mail" din admin trimite doar #items-info (tabelul de produse),
+// fara tabelul #info-user cu datele clientului pe care il trimit thankyou.php
+// si template-orderedit.php. Il construim aici, cu acelasi markup, ca PDF-ul
+// retrimis sa arate la fel ca cel de la comanda noua.
+$order_pdf = wc_get_order($order_id);
+if ($order_pdf && strpos($items_table, 'id="info-user"') === false) {
+	$order_pdf_data = $order_pdf->get_data();
+	$order_pdf_date = $order_pdf->get_date_created();
+	$items_table = '<table id="info-user" border="1" style="width:100%" class="table table-striped">
+                        <thead>
+                        <tr>
+                            <th>Customer:</th>
+                            <th>' . esc_html($order_pdf_data['billing']['company']) . '</th>
+                            <th>Client details:</th>
+                            <th>' . esc_html(get_post_meta($order_id, 'cart_name', true)) . '</th>
+                            <th>Order date:</th>
+                            <th>' . ($order_pdf_date ? $order_pdf_date->date('Y-m-d H:i:s') : '') . '</th>
+                        </tr>
+                        <tr>
+                            <th>Reference no:</th>
+                            <th>LF0' . esc_html($order_pdf->get_order_number()) . '</th>
+                            <th>Clients address:</th>
+                            <th>' . esc_html($order_pdf_data['billing']['address_1']) . '</th>
+                            <th>Clients contact:</th>
+                            <th>' . esc_html($order_pdf_data['billing']['phone'] . ' ' . $order_pdf_data['billing']['email']) . '</th>
+                        </tr>
+                    </table>' . $items_table;
+}
+
 $pdf_content = '<html>
         <head>
         <meta http-equiv="Content-Type" content="text/html; charset=utf-8"/>

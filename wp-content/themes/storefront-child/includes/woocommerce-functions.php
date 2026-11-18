@@ -945,3 +945,24 @@ function matrix_add_custom_orders_unique_key_once()
         });
     }
 }
+
+/**
+ * Two people can keep the same order open in wp-admin.
+ *
+ * WordPress locks a post while someone edits it and shows the second user
+ * "X is currently editing this post. Do you want to take over?". For orders
+ * this blocked viewing an order someone else had open. The dialog is hidden
+ * for shop_order only; the lock itself still exists.
+ *
+ * Note: if both users press Update, the last save wins (status, order fields,
+ * total recalculation on save_post). AJAX boxes such as Recalculate Order save
+ * on their own.
+ */
+add_filter('show_post_locked_dialog', 'matrix_hide_order_lock_dialog', 10, 2);
+function matrix_hide_order_lock_dialog($show, $post)
+{
+	if ($post && $post->post_type === 'shop_order') {
+		return false;
+	}
+	return $show;
+}

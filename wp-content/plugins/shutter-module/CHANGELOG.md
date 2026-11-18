@@ -4,6 +4,22 @@ All notable changes to the Shutter Module plugin are documented here.
 
 ---
 
+## [2026-11-18]
+
+Order total on orders with "Other colour", `docs/other-colour-order-total-analysis-plan.md`.
+
+### Fixed
+
+- **`OrderHandler::recalculateOrder()`** treated product category 26 "Specials" (Other colour 337,
+  Other colour earth 72951, French Doors Cut 1183) as POS and skipped the order totals, so after an admin edit
+  the total kept missing the sea freight. `POS_CATEGORY_IDS` is now 20 and 34.
+- Lines with no `quantity` product meta (the Specials products) keep the order item quantity instead of a forced
+  1, and the shared Specials products no longer get a `quantity` meta written on them.
+- Line totals and taxes are rounded with `round()` instead of `number_format()` (a line of 1,000 or more became
+  the string "1,000.00" and broke the tax).
+
+---
+
 ## [2026-10-16]
 
 Per-material pricing, `docs/per-material-pricing-analysis.md` (steps 1-5, 7, 8, 11, 12 and the

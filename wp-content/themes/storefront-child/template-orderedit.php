@@ -41,7 +41,7 @@ $pos = false;
 
 foreach ($items as $item_id => $item_data) {
 
-	if (has_term(20, 'product_cat', $item_data['product_id']) || has_term(34, 'product_cat', $item_data['product_id']) || has_term(26, 'product_cat', $item_data['product_id'])) {
+	if (matrix_is_pos_product($item_data['product_id'])) {
 		$pos = true;
 		// do something if product with ID = 971 has tag with ID = 5
 	} else {
@@ -49,7 +49,7 @@ foreach ($items as $item_id => $item_data) {
 // Fetch product data
 		$quantity = get_post_meta($item_data['product_id'], 'quantity', true); // Get the quantity of the product
 		$price = get_post_meta($item_data['product_id'], '_price', true); // Get the price of the product
-		$total = $price * $quantity; // Calculate the total price for the quantity
+		$total = floatval($price) * floatval($quantity); // Calculate the total price for the quantity
 
 // Fetch property data
 		$sqm = get_post_meta($item_data['product_id'], 'property_total', true); // Get the property total in square meters
@@ -96,9 +96,14 @@ foreach ($items as $item_id => $item_data) {
 					 * Doc to change order item meta: https://www.ibenic.com/manage-order-item-meta-woocommerce/
 					 */
 		if ($quantity == 0 || empty($quantity)) {
-			$quantity = 1;
-			$total = $price * $quantity;
+			// No 'quantity' product meta (Specials: Other colour, French Doors Cut): use the order item quantity.
+			$quantity = max(1, (int) $item_data->get_quantity());
+			$total = floatval($price) * $quantity;
 			$tax = ($tax_rate * $total) / 100;
+			$line_tax_data = array(
+				'total' => array(1 => $tax),
+				'subtotal' => array(1 => $tax),
+			);
 		}
 
 		wc_update_order_item_meta($item_id, '_qty', $quantity, $prev_value = '');

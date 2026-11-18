@@ -349,6 +349,24 @@ function matrix_status_pending($order_id)
 }
 
 
+/**
+ * Is the product a POS item? Orders with POS items skip the custom total recalculation.
+ *
+ * POS = product categories 20 and 34. Category 26 "Specials" (Other colour 337, Other colour earth 72951,
+ * French Doors Cut 1183) is NOT POS: these are surcharges on shutter orders and must be counted in the
+ * order total like any other line. Used by change_details_after_place_order(),
+ * matrix_recalculate_order_totals_and_update_custom_table() and template-orderedit.php.
+ *
+ * @param int $product_id Product ID.
+ * @return bool
+ */
+if (!function_exists('matrix_is_pos_product')) {
+	function matrix_is_pos_product($product_id)
+	{
+		return has_term(array(20, 34), 'product_cat', $product_id);
+	}
+}
+
 add_action('woocommerce_checkout_order_processed', 'change_details_after_place_order', 1, 1);
 function change_details_after_place_order($order_id)
 {
@@ -383,14 +401,14 @@ function change_details_after_place_order($order_id)
 			}
 		} elseif (has_term('awning', 'product_cat', $item_data['product_id'])) {
 			return;
-		} elseif (has_term(20, 'product_cat', $item_data['product_id']) || has_term(34, 'product_cat', $item_data['product_id']) || has_term(26, 'product_cat', $item_data['product_id'])) {
+		} elseif (matrix_is_pos_product($item_data['product_id'])) {
 			$pos = true;
 			// do something if product with ID = 971 has tag with ID = 5
 		} else {
 
 			$quantity = get_post_meta($item_data['product_id'], 'quantity', true);
 			$price = get_post_meta($item_data['product_id'], '_price', true);
-			$total = floatval($price) * $quantity;
+			$total = floatval($price) * floatval($quantity);
 			$sqm = get_post_meta($item_data['product_id'], 'property_total', true);
 			if ($sqm > 0) {
 				$train_price = get_user_meta($user_id_customer, 'train_price', true);
@@ -420,9 +438,14 @@ function change_details_after_place_order($order_id)
 			 * Doc to change order item meta: https://www.ibenic.com/manage-order-item-meta-woocommerce/
 			 */
 			if ($quantity == 0 || empty($quantity)) {
-				$quantity = 1;
+				// No 'quantity' product meta (Specials: Other colour, French Doors Cut): use the order item quantity.
+				$quantity = max(1, (int) $item_data->get_quantity());
 				$total = floatval($price) * $quantity;
 				$tax = ($tax_rate * $total) / 100;
+				$line_tax_data = array(
+					'total' => array(1 => $tax),
+					'subtotal' => array(1 => $tax),
+				);
 			}
 
 			wc_update_order_item_meta($item_id, '_qty', $quantity, $prev_value = '');

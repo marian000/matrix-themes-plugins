@@ -1115,9 +1115,9 @@ function matrix_recalculate_order_totals_and_update_custom_table($order_id)
 			continue;
 		}
 
-		// Verifică dacă produsul aparține categoriilor POS (20, 34, 26)
-		// @TODO: ID-urile categoriilor (20, 34, 26) ar trebui stocate în opțiuni/constante, nu hardcodate.
-		if (has_term([20, 34, 26], 'product_cat', $product_id)) {
+		// Verifică dacă produsul aparține categoriilor POS (20, 34). Categoria 26 "Specials"
+		// (Other colour, French Doors Cut) NU e POS: intră în total ca orice linie. Vezi matrix_is_pos_product().
+		if (matrix_is_pos_product($product_id)) {
 			$order_contains_pos = true;
 			error_log("Order {$order_id}: Item ID {$item_id} (Product ID {$product_id}) is a POS item. Skipping custom calculation for this item.");
 			// Poate ar trebui să adunăm totalurile existente ale acestor itemi la totalul final?

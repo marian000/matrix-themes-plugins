@@ -364,7 +364,10 @@ echo $table_class; ?>">
 		// echo '<pre>';
 		// print_r($term_list->slug);
 		// echo '</pre>';
-		if ($product_id == 337 || $product_id == 72951) { ?>
+		if ($product_id == 337 || $product_id == 72951) {
+			// Other colour is part of the products total (the VAT row is computed from it).
+			$calculated_subtotal += floatval($price);
+			?>
             <tr class="prod-item" data-pord-id="<?php
 			echo $product_id; ?>">
                 <td>

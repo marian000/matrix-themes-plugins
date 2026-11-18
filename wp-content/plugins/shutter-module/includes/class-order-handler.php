@@ -53,7 +53,7 @@ class OrderHandler {
 	 * @since 1.0.0
 	 * @var array
 	 */
-	const POS_CATEGORY_IDS = array( 20, 34, 26 );
+	const POS_CATEGORY_IDS = array( 20, 34 ); // 26 "Specials" (Other colour, French Doors Cut) is not POS.
 
 	/**
 	 * Add product to an existing WooCommerce order.
@@ -490,7 +490,7 @@ class OrderHandler {
 	 * applies tax (20% for UK/Ireland, 0% for others), sums USD prices and SQM,
 	 * updates WooCommerce order meta, and upserts the wp_custom_orders table.
 	 *
-	 * POS orders (items in categories 20, 34, 26) skip recalculation entirely.
+	 * POS orders (items in categories 20, 34) skip recalculation entirely.
 	 *
 	 * @since 1.0.0
 	 * @param int $order_id    The WooCommerce order ID.
@@ -524,7 +524,7 @@ class OrderHandler {
 
 				$quantity = get_post_meta( $item_data['product_id'], 'quantity', true );
 				$price    = get_post_meta( $item_data['product_id'], '_price', true );
-				$total    = $price * $quantity;
+				$total    = floatval( $price ) * floatval( $quantity );
 				$sqm      = get_post_meta( $item_data['product_id'], 'property_total', true );
 
 				if ( $sqm > 0 ) {
@@ -538,8 +538,8 @@ class OrderHandler {
 					$new_price = 0;
 				}
 
-				$total = number_format( $total + $new_price, 2 );
-				$tax   = number_format( ( $tax_rate * $total ) / 100, 2 );
+				$total = round( $total + $new_price, 2 );
+				$tax   = round( ( $tax_rate * $total ) / 100, 2 );
 
 				$line_tax_data = array(
 					'total' => array(
@@ -551,9 +551,14 @@ class OrderHandler {
 				);
 
 				if ( $quantity == 0 || empty( $quantity ) ) {
-					$quantity = 1;
-					$total    = $price * $quantity;
-					$tax      = ( $tax_rate * $total ) / 100;
+					// No 'quantity' product meta (Specials: Other colour, French Doors Cut): use the order item quantity.
+					$quantity      = max( 1, (int) $item_data->get_quantity() );
+					$total         = floatval( $price ) * $quantity;
+					$tax           = ( $tax_rate * $total ) / 100;
+					$line_tax_data = array(
+						'total'    => array( 1 => $tax ),
+						'subtotal' => array( 1 => $tax ),
+					);
 				}
 
 				wc_update_order_item_meta( $item_id, '_qty', $quantity, $prev_value = '' );
@@ -569,8 +574,11 @@ class OrderHandler {
 
 				// Quantity validation (from update flow).
 				if ( empty( $prod_qty ) || $prod_qty <= 0 ) {
-					$prod_qty = 1;
-					update_post_meta( $product_id, 'quantity', 1 );
+					$prod_qty = $quantity;
+					// Only shutter products own their 'quantity' meta; Specials products are shared by all orders.
+					if ( $sqm > 0 ) {
+						update_post_meta( $product_id, 'quantity', 1 );
+					}
 				}
 
 				$dolar_price = get_post_meta( $product_id, 'dolar_price', true );

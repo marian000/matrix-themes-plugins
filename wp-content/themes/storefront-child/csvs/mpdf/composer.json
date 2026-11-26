@@ -1,5 +1,9 @@
 {
     "require": {
-        "mpdf/mpdf": "7.0.3"
+        "mpdf/mpdf": "^8.2"
+    },
+    "config": {
+        "platform": { "php": "8.3.0" },
+        "optimize-autoloader": true
     }
 }

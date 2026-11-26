@@ -328,6 +328,11 @@ function styling_admin_order_list()
           display: none !important;
       }
 
+      /* Order column: "LF0xxxxx Dealer name" */
+      .wp-list-table .column-order_number a.order-view strong {
+          font-size: 12px;
+      }
+
       button.send_qcuickbooks_invoice.btn.btn-primary {
           font-size: 12px !important;
           width: 90px;

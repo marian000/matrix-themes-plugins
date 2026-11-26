@@ -18,6 +18,7 @@ Custom child theme for The Matrix UK B2B shutter ordering system.
 * Fix: Order item table (views/table/items.php) shows the surcharge rates the item was priced with (price_item_rates snapshot, current rates for older items); 4008T, Bay_Angle on slim posts, Lock, Arched/Shaped styles and B-post buildout now match the calculator
 
 = Unreleased =
+* Fix: "Undefined array key awning_sqm" warning on checkout (woocommerce/checkout/payment.php) for shutter carts; only awning cart items carry awning_sqm
 * Change: Two people can keep the same order open in wp-admin; the "X is currently editing this post. Do you want to take over?" dialog is hidden for orders only (matrix_hide_order_lock_dialog()). If both press Update, the last save wins
 * Fix: Orders with "Other colour" (product category 26 "Specials") were treated as POS orders: the order total missed the sea freight and its VAT (checkout, Recalculate Order, plugin item edit) or the Other colour line itself (dealer revise order). Category 26 is no longer POS (matrix_is_pos_product()); the Items Order table counts Other colour in Products Total, so the VAT row is right
 * Fix: Order PDF resent with "Send Mail" from the admin order page now has the customer table (Customer, Client details, Order date, Reference no, address, contact) like the PDF sent with a new order; the page only posted the items table

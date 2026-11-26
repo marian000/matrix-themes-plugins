@@ -88,7 +88,7 @@ if ($suspended != 'yes') {
 			foreach ($items as $item => $value) {
 				// print_r($value['product_id']);
 				$prod_id = $value['product_id'];
-				$sqm_awning = floatval($value['awning_sqm']);
+				$sqm_awning = floatval($value['awning_sqm'] ?? 0); // only awning cart items carry awning_sqm
 
 				$prod_qty = 1;
 				$quantity_prod = get_post_meta($prod_id, 'quantity', true);

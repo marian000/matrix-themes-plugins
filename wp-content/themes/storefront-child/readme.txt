@@ -18,6 +18,7 @@ Custom child theme for The Matrix UK B2B shutter ordering system.
 * Fix: Order item table (views/table/items.php) shows the surcharge rates the item was priced with (price_item_rates snapshot, current rates for older items); 4008T, Bay_Angle on slim posts, Lock, Arched/Shaped styles and B-post buildout now match the calculator
 
 = Unreleased =
+* Change: Orders list (WooCommerce > Orders) shows the customer account display name after the LF number instead of the billing first and last name (lf_admin_order_buyer_display_name(), filter woocommerce_admin_order_buyer_name)
 * Fix: Checkout order review stayed blocked (loading) for the admin with debug display: on PHP 8.3 third-party plugins print Deprecated notices into the ?wc-ajax=update_order_review JSON. conditional_debug_display() no longer displays errors on AJAX / REST / JSON requests
 * Fix: "Undefined array key awning_sqm" warning on checkout (woocommerce/checkout/payment.php) for shutter carts; only awning cart items carry awning_sqm
 * Change: Two people can keep the same order open in wp-admin; the "X is currently editing this post. Do you want to take over?" dialog is hidden for orders only (matrix_hide_order_lock_dialog()). If both press Update, the last save wins

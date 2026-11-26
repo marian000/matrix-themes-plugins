@@ -101,3 +101,19 @@ function lf_fix_order_list_text($translated, $text, $domain) {
     // pentru ca %2$s este user ID, nu order number.
     return $translated;
 }
+
+/**
+ * 5. Orders list — name after the LF number is the customer's display name.
+ *
+ * WooCommerce shows the billing first + last name (e.g. "LF026503 Daniel Roche"); the
+ * team wants the customer account's display name. Falls back to the WooCommerce value
+ * for guest orders or deleted users.
+ */
+add_filter('woocommerce_admin_order_buyer_name', 'lf_admin_order_buyer_display_name', 10, 2);
+function lf_admin_order_buyer_display_name($buyer, $order) {
+    $user = $order ? $order->get_user() : false;
+    if ($user && trim((string) $user->display_name) !== '') {
+        return $user->display_name;
+    }
+    return $buyer;
+}

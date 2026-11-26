@@ -8,7 +8,11 @@
     
     $config = include('config.php');
     
-    session_start();
+    // Matrix: this file is included inside the orders list page (views_edit-shop_order), after the
+    // headers are sent; session_start() there only printed a warning (PHP 7.2+) and started nothing.
+    if (session_status() === PHP_SESSION_NONE && !headers_sent()) {
+        session_start();
+    }
     
     $dataService = DataService::Configure(array(
         'auth_mode' => 'oauth2',

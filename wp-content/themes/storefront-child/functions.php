@@ -18,6 +18,10 @@ if (!function_exists('conditional_debug_display')) {
 		if (!$is_json_request && $current_user->ID === 1 && in_array('administrator', $current_user->roles)) {
 			// Enable WP_DEBUG_DISPLAY
 			@ini_set('display_errors', 1);
+			// PHP 8.x: third-party plugins (advanced-flat-rate-shipping, ...) print "Deprecated" notices
+			// on every admin page. Keep warnings and errors on screen, leave deprecations to the log
+			// (they are still logged on every other user's request).
+			error_reporting(error_reporting() & ~E_DEPRECATED & ~E_USER_DEPRECATED);
 		} else {
 			// Disable WP_DEBUG_DISPLAY
 			@ini_set('display_errors', 0);
@@ -25,6 +29,18 @@ if (!function_exists('conditional_debug_display')) {
 	}
 }
 add_action('init', 'conditional_debug_display');
+
+/**
+ * Profile Builder 3.1.2 registers its menu with position '70,69' (a string), so WordPress 6.0+
+ * prints a "_doing_it_wrong" notice for add_menu_page() on every admin page. The notice is printed
+ * before the headers and also causes "Cannot modify header information" warnings. Silence only
+ * that notice; updating Profile Builder removes the cause.
+ */
+add_filter('doing_it_wrong_trigger_error', 'matrix_silence_add_menu_page_position_notice', 10, 2);
+function matrix_silence_add_menu_page_position_notice($trigger, $function_name)
+{
+	return $function_name === 'add_menu_page' ? false : $trigger;
+}
 
 add_action('wp_enqueue_scripts', 'theme_enqueue_styles');
 function theme_enqueue_styles()

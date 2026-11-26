@@ -188,7 +188,7 @@ $awning = ($order && $order->get_meta('type_order') === 'awning');
                         </td>
                         <td>
                             <strong>Shipping costs</strong>:
-                            £<?php echo $order_data['shipping_total'] + $tax_shipping_total; ?>
+                            £<?php echo floatval($order_data['shipping_total']) + floatval($tax_shipping_total); ?>
                         </td>
                         <td>
                             <strong>Order status</strong>:

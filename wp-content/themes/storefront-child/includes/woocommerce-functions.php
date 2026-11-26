@@ -343,7 +343,7 @@ function matrix_status_pending($order_id)
 
 	$order_shipping = get_post_meta($order_id, '_order_shipping', true);
 
-	$order_shipping_correct = $order_shipping - $tax_shipping_total;
+	$order_shipping_correct = floatval($order_shipping) - floatval($tax_shipping_total);
 
 	update_post_meta($order_id, '_order_shipping', $order_shipping_correct);
 }
@@ -417,7 +417,7 @@ function change_details_after_place_order($order_id)
 					$train_price = get_post_meta(1, 'train_price', true);
 				}
 				update_post_meta($item_data['product_id'], 'price_item_train', $train_price);
-				$new_price = floatval($sqm * $quantity) * floatval($train_price);
+				$new_price = floatval($sqm) * floatval($quantity) * floatval($train_price);
 				update_post_meta($item_data['product_id'], 'train_delivery', $new_price);
 				$order_train = $order_train + $new_price;
 			} else {
@@ -473,7 +473,7 @@ function change_details_after_place_order($order_id)
 		}
 		//$total_price = $subtotal_price + $total_tax;
 		$order_data = $order->get_data();
-		$total_price = $new_total + $order_data['shipping_total'] + $tax_shipping_total;
+		$total_price = $new_total + floatval($order_data['shipping_total']) + floatval($tax_shipping_total);
 		update_post_meta($order_id, '_order_total', $total_price);
 	}
 

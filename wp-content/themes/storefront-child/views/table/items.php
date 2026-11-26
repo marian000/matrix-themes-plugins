@@ -615,15 +615,23 @@ echo $table_class; ?>">
 							  'Batten' => '/product5-edit/',
 							);
 							$prodId_encode = base64_encode($product_id);
+							// Clone page by product type. Individual (bay) items have no shutter_category in the map:
+							// the missing key printed a PHP warning into the href. Use the same rule as the Edit link.
+							$clone_base = isset($clone_categories[$property_category]) ? $clone_categories[$property_category] : '';
+							if ($clone_base === '' && isset($pieces[1]) && $pieces[1] == 'individual') {
+								$clone_base = '/prod-individual/';
+							}
 							?>
                             <br>
+							<?php if ($clone_base !== '') : ?>
                             <a
                               class="btn btn-primary clone-item"
                               item-id="<?php echo $item_id; ?>"
-                              href="<?php echo $clone_categories[$property_category] . '?clone=' . $prodId_encode; ?>"
+                              href="<?php echo esc_url($clone_base . '?clone=' . $prodId_encode); ?>"
                             >
                                 Clone
                             </a>
+							<?php endif; ?>
                             <br>
 							<?php
 							echo apply_filters('woocommerce_cart_item_remove_link', sprintf(
@@ -1270,15 +1278,23 @@ echo $table_class; ?>">
 									  'Batten' => '/product5-edit/',
 									);
 									$prodId_encode = base64_encode($product_id);
+									// Clone page by product type. Individual (bay) items have no shutter_category in the map:
+									// the missing key printed a PHP warning into the href. Use the same rule as the Edit link.
+									$clone_base = isset($clone_categories[$property_category]) ? $clone_categories[$property_category] : '';
+									if ($clone_base === '' && isset($pieces[1]) && $pieces[1] == 'individual') {
+										$clone_base = '/prod-individual/';
+									}
 									?>
                                     <br>
+									<?php if ($clone_base !== '') : ?>
                                     <a
                                       class="btn btn-primary clone-item"
                                       item-id="<?php echo $item_id; ?>"
-                                      href="<?php echo $clone_categories[$property_category] . '?clone=' . $prodId_encode; ?>"
+                                      href="<?php echo esc_url($clone_base . '?clone=' . $prodId_encode); ?>"
                                     >
                                         Clone
                                     </a>
+									<?php endif; ?>
                                     <br>
 									<?php
 									echo apply_filters('woocommerce_cart_item_remove_link', sprintf(
@@ -2013,15 +2029,23 @@ echo $table_class; ?>">
 								  'Batten' => '/product5-edit/',
 								);
 								$prodId_encode = base64_encode($product_id);
+								// Clone page by product type. Individual (bay) items have no shutter_category in the map:
+								// the missing key printed a PHP warning into the href. Use the same rule as the Edit link.
+								$clone_base = isset($clone_categories[$property_category]) ? $clone_categories[$property_category] : '';
+								if ($clone_base === '' && isset($pieces[1]) && $pieces[1] == 'individual') {
+									$clone_base = '/prod-individual/';
+								}
 								?>
                                 <br>
+								<?php if ($clone_base !== '') : ?>
                                 <a
                                   class="btn btn-primary clone-item"
                                   item-id="<?php echo $item_id; ?>"
-                                  href="<?php echo $clone_categories[$property_category] . '?clone=' . $prodId_encode; ?>"
+                                  href="<?php echo esc_url($clone_base . '?clone=' . $prodId_encode); ?>"
                                 >
                                     Clone
                                 </a>
+								<?php endif; ?>
                                 <br>
 								<?php
 								echo apply_filters('woocommerce_cart_item_remove_link', sprintf(

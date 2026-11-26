@@ -18,6 +18,7 @@ Custom child theme for The Matrix UK B2B shutter ordering system.
 * Fix: Order item table (views/table/items.php) shows the surcharge rates the item was priced with (price_item_rates snapshot, current rates for older items); 4008T, Bay_Angle on slim posts, Lock, Arched/Shaped styles and B-post buildout now match the calculator
 
 = Unreleased =
+* Fix: Cart / order items table: the Clone button of individual (bay) items had a PHP warning printed into its link ("Undefined array key" in views/table/items.php). Individual items now clone through /prod-individual/ (same rule as their Edit link); items with no known clone page get no Clone button
 * Fix: PHP 8 hardening of the rest of the Place order path: shipping totals and meta values are cast with floatval() in matrix_status_pending(), change_details_after_place_order(), the thank-you page shipping cost and ajax/insert-orders.php, so an empty value can no longer throw a TypeError
 * Fix: Place order failed on PHP 8.3 and left an empty pending order (235922-235924): during checkout save_post runs matrix_recalculate_order_totals_and_update_custom_table() before WooCommerce writes the order meta, the shipping total and tax are empty strings, and "int + string" is a TypeError on PHP 8. Both are now cast with floatval()
 * Change: Smaller font (12px) for the order number and customer name in the Order column of the orders list (styling_admin_order_list())

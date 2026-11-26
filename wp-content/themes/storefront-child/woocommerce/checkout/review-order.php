@@ -162,7 +162,7 @@ $cart_type = $my_session['carts'][$cart_id]['type'];
 
 	$shipping_cost = WC()->cart->get_cart_shipping_total();
 	$shipping_taxes = WC()->cart->get_shipping_taxes(); // Use the getter method
-	$shipping_total_without_tax = WC()->cart->get_shipping_total() - (isset($shipping_taxes[1]) ? $shipping_taxes[1] : 0); // Use the retrieved taxes
+	$shipping_total_without_tax = floatval(WC()->cart->get_shipping_total()) - floatval($shipping_taxes[1] ?? 0); // Use the retrieved taxes
 	$shipping_total_with_tax = (float)WC()->cart->get_cart_shipping_total();
 
 	//

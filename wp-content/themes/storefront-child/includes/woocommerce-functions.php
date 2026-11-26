@@ -983,6 +983,10 @@ function matrix_hide_order_lock_dialog($show, $post)
  *
  * Runs on woocommerce_shipping_packages because woocommerce_package_rates is skipped when the
  * (empty) rates come from the session cache.
+ *
+ * The rate id is 'forceall': Advanced Flat Rate Shipping is set to "Force all shipping methods" and
+ * keeps only the rate with that key (afrsm_pro_update_chosen_shipping_method_total()). Any other id
+ * leaves it with an empty entry, a null cart shipping total and an "Undefined variable $key" warning.
  */
 add_filter('woocommerce_shipping_packages', 'matrix_fallback_shipping_rate', 99);
 function matrix_fallback_shipping_rate($packages)
@@ -994,7 +998,7 @@ function matrix_fallback_shipping_rate($packages)
 		if (empty($package['contents']) || !empty($package['rates'])) {
 			continue;
 		}
-		$rate = new WC_Shipping_Rate('matrix_fallback_sea', 'By Sea', 0, array(), 'matrix_fallback', 0);
+		$rate = new WC_Shipping_Rate('forceall', 'By Sea', 0, array(), 'matrix_fallback', 0);
 		$packages[$key]['rates'] = array($rate->get_id() => $rate);
 		error_log('[matrix_fallback_shipping_rate] No shipping rate for package ' . $key . ', user ' . get_current_user_id() . ': using By Sea fallback.');
 	}

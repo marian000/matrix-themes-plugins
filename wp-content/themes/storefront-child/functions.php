@@ -6,8 +6,16 @@ if (!function_exists('conditional_debug_display')) {
 		// Get the current user
 		$current_user = wp_get_current_user();
 
+		// Never print errors into AJAX / REST / JSON responses (admin-ajax, ?wc-ajax=update_order_review, ...):
+		// on PHP 8.x third-party plugins emit Deprecated notices that break the JSON and leave
+		// the checkout order review blocked for this admin.
+		$is_json_request = wp_doing_ajax()
+			|| (defined('REST_REQUEST') && REST_REQUEST)
+			|| !empty($_GET['wc-ajax'])
+			|| wp_is_json_request();
+
 		// Check if the user is logged in and is an administrator
-		if ($current_user->ID === 1 && in_array('administrator', $current_user->roles)) {
+		if (!$is_json_request && $current_user->ID === 1 && in_array('administrator', $current_user->roles)) {
 			// Enable WP_DEBUG_DISPLAY
 			@ini_set('display_errors', 1);
 		} else {

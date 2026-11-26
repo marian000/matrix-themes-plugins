@@ -4,6 +4,16 @@ All notable changes to the Shutter Module plugin are documented here.
 
 ---
 
+## [2026-11-26]
+
+### Fixed
+
+- **`inc/appCart-table.php`** (app cart item table): "Undefined array key quantity" warnings in the Qty and
+  Total columns on PHP 8 (the item list built from the app cart had no `quantity`; it now comes from the product's
+  `quantity` meta, minimum 1) and "Undefined array key" for an empty "Position is Critical".
+
+---
+
 ## [2026-11-18]
 
 Order total on orders with "Other colour", `docs/other-colour-order-total-analysis-plan.md`.

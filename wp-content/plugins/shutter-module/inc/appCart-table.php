@@ -74,6 +74,8 @@ foreach ($product_ids as $product_id) {
 			  'product_name' => $product_name,
 			  'product_price' => $product_price,
 			  'product_url' => $product_url,
+			  // Matrix: quantity read by the item table (Qty column and line total); missing before (PHP 8 warning).
+			  'quantity' => max(1, (int) get_post_meta($product_id, 'quantity', true)),
 			);
 
 			// Display or further process the product information (e.g., create a table or list)
@@ -662,7 +664,7 @@ echo $table_class; ?>">
 							if (!in_array($property_style, [38, 39])) {
 								?> Position is Critical:<strong>
 									<?php
-									echo $atributes[$property_midrailpositioncritical] ?></strong>
+									echo ($atributes[$property_midrailpositioncritical] ?? '') ?></strong>
                                 <br>
 								<?php
 							}
@@ -1178,7 +1180,7 @@ echo $table_class; ?>">
 						if (!in_array($property_style, [38, 39])) {
 							?> Position is Critical:<strong>
 								<?php
-								echo $atributes[$property_midrailpositioncritical] ?></strong>
+								echo ($atributes[$property_midrailpositioncritical] ?? '') ?></strong>
                             <br>
 							<?php
 						}

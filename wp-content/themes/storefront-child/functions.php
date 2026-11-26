@@ -31,15 +31,23 @@ if (!function_exists('conditional_debug_display')) {
 add_action('init', 'conditional_debug_display');
 
 /**
- * Profile Builder 3.1.2 registers its menu with position '70,69' (a string), so WordPress 6.0+
- * prints a "_doing_it_wrong" notice for add_menu_page() on every admin page. The notice is printed
- * before the headers and also causes "Cannot modify header information" warnings. Silence only
- * that notice; updating Profile Builder removes the cause.
+ * Silence two "_doing_it_wrong" notices that third-party plugins print on every admin order page
+ * (shown to the debug admin, printed before the headers). Updating the plugins removes the cause.
+ * - add_menu_page(): Profile Builder 3.1.2 passes menu position '70,69' (a string). The notice
+ *   also caused "Cannot modify header information" warnings.
+ * - id: the sequential order number plugin (Wt_Advanced_Order_Number::display_sequence_number)
+ *   reads $order->id; "Order properties should not be accessed directly", 8 times per order page.
  */
-add_filter('doing_it_wrong_trigger_error', 'matrix_silence_add_menu_page_position_notice', 10, 2);
-function matrix_silence_add_menu_page_position_notice($trigger, $function_name)
+add_filter('doing_it_wrong_trigger_error', 'matrix_silence_third_party_doing_it_wrong', 10, 3);
+function matrix_silence_third_party_doing_it_wrong($trigger, $function_name, $message = '')
 {
-	return $function_name === 'add_menu_page' ? false : $trigger;
+	if ($function_name === 'add_menu_page') {
+		return false;
+	}
+	if ($function_name === 'id' && strpos((string) $message, 'Order properties should not be accessed directly') !== false) {
+		return false;
+	}
+	return $trigger;
 }
 
 add_action('wp_enqueue_scripts', 'theme_enqueue_styles');

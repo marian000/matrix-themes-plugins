@@ -18,6 +18,7 @@ Custom child theme for The Matrix UK B2B shutter ordering system.
 * Fix: Order item table (views/table/items.php) shows the surcharge rates the item was priced with (price_item_rates snapshot, current rates for older items); 4008T, Bay_Angle on slim posts, Lock, Arched/Shaped styles and B-post buildout now match the calculator
 
 = Unreleased =
+* Fix: Order edit page showed 8x "Notice: Function id was called incorrectly. Order properties should not be accessed directly" from the sequential order number plugin (Wt_Advanced_Order_Number reads $order->id); silenced together with the add_menu_page notice (matrix_silence_third_party_doing_it_wrong())
 * Fix: PHP 8.3 messages on the admin orders list and order edit pages: the Profile Builder add_menu_page() position notice (and the "headers already sent" warnings it caused) is silenced, Deprecated notices of third-party plugins are no longer displayed to the debug admin (still logged), and quickBooks/index.php no longer calls session_start() after the headers are sent
 * Change: Orders list (WooCommerce > Orders) shows the customer account display name after the LF number instead of the billing first and last name (lf_admin_order_buyer_display_name(), filter woocommerce_admin_order_buyer_name)
 * Fix: Checkout order review stayed blocked (loading) for the admin with debug display: on PHP 8.3 third-party plugins print Deprecated notices into the ?wc-ajax=update_order_review JSON. conditional_debug_display() no longer displays errors on AJAX / REST / JSON requests

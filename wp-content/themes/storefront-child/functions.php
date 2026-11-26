@@ -1273,12 +1273,11 @@ function matrix_recalculate_order_totals_and_update_custom_table($order_id)
 		}
 
 		// Obține costul de transport și taxa pe transport din comandă
-		$order_shipping_total = $order->get_shipping_total();
-		if ($order_shipping_total === null || $order_shipping_total === '') {
-			$shipping_cost = '0.00';
-		}
-
-		$order_shipping_tax = $order->get_shipping_tax(); // Obține taxa totală pe transport
+		// floatval: while WooCommerce creates an order at checkout, save_post runs before the order meta
+		// is written, so both getters return ''. On PHP 8 '' in arithmetic is a TypeError ("Unsupported
+		// operand types: int + string"), which killed the checkout and left an empty order behind.
+		$order_shipping_total = floatval($order->get_shipping_total());
+		$order_shipping_tax = floatval($order->get_shipping_tax()); // Obține taxa totală pe transport
 
 		// Calculează totalul final GBP al comenzii
 		$final_order_total_gbp = $calculated_subtotal_gbp + $calculated_total_tax_gbp + $order_shipping_total + $order_shipping_tax;

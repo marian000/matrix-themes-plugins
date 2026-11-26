@@ -18,6 +18,7 @@ Custom child theme for The Matrix UK B2B shutter ordering system.
 * Fix: Order item table (views/table/items.php) shows the surcharge rates the item was priced with (price_item_rates snapshot, current rates for older items); 4008T, Bay_Angle on slim posts, Lock, Arched/Shaped styles and B-post buildout now match the calculator
 
 = Unreleased =
+* Fix: Place order failed on PHP 8.3 and left an empty pending order (235922-235924): during checkout save_post runs matrix_recalculate_order_totals_and_update_custom_table() before WooCommerce writes the order meta, the shipping total and tax are empty strings, and "int + string" is a TypeError on PHP 8. Both are now cast with floatval()
 * Change: Smaller font (12px) for the order number and customer name in the Order column of the orders list (styling_admin_order_list())
 * Fix: Order edit page showed 8x "Notice: Function id was called incorrectly. Order properties should not be accessed directly" from the sequential order number plugin (Wt_Advanced_Order_Number reads $order->id); silenced together with the add_menu_page notice (matrix_silence_third_party_doing_it_wrong())
 * Fix: PHP 8.3 messages on the admin orders list and order edit pages: the Profile Builder add_menu_page() position notice (and the "headers already sent" warnings it caused) is silenced, Deprecated notices of third-party plugins are no longer displayed to the debug admin (still logged), and quickBooks/index.php no longer calls session_start() after the headers are sent

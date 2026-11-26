@@ -970,3 +970,33 @@ function matrix_hide_order_lock_dialog($show, $post)
 	}
 	return $show;
 }
+
+
+/**
+ * Fallback shipping rate: a package with no rates at all gets "By Sea" (GBP 0), so checkout
+ * never stops with "No shipping method has been selected".
+ *
+ * Delivery prices come from Advanced Flat Rate Shipping rules per dealer (User condition). On
+ * WooCommerce 11 / PHP 8.3 a cart sometimes ends up with no rate at all (also cached in the session),
+ * which blocked Place order. Real rates are never replaced: the fallback is added only when a package
+ * has none, and every use is logged so the dealer's rule can be checked.
+ *
+ * Runs on woocommerce_shipping_packages because woocommerce_package_rates is skipped when the
+ * (empty) rates come from the session cache.
+ */
+add_filter('woocommerce_shipping_packages', 'matrix_fallback_shipping_rate', 99);
+function matrix_fallback_shipping_rate($packages)
+{
+	if (!is_array($packages) || !class_exists('WC_Shipping_Rate')) {
+		return $packages;
+	}
+	foreach ($packages as $key => $package) {
+		if (empty($package['contents']) || !empty($package['rates'])) {
+			continue;
+		}
+		$rate = new WC_Shipping_Rate('matrix_fallback_sea', 'By Sea', 0, array(), 'matrix_fallback', 0);
+		$packages[$key]['rates'] = array($rate->get_id() => $rate);
+		error_log('[matrix_fallback_shipping_rate] No shipping rate for package ' . $key . ', user ' . get_current_user_id() . ': using By Sea fallback.');
+	}
+	return $packages;
+}

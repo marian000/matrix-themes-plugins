@@ -173,7 +173,10 @@ add_action('woocommerce_order_status_changed', 'status_changed_processsing');
 function status_changed_processsing($order_id, $checkout = null)
 {
 	$order = new WC_Order($order_id);
-	$current_status = $order->status;
+	// get_status() / get_post_meta() instead of $order->status / ->fulfillment_status: the magic
+	// properties print "Order properties should not be accessed directly" notices (same values).
+	$current_status = $order->get_status();
+	$order_status_local = $current_status;
 	$previous_status = get_post_meta($order_id, 'previous_status', true);
 	if (empty($previous_status)) {
 		update_post_meta($order_id, 'previous_status', $current_status);
@@ -184,18 +187,18 @@ function status_changed_processsing($order_id, $checkout = null)
 	}
 	update_post_meta($order_id, 'current_status', $current_status);
 
-	if ($order->status == 'on-hold' && $order->fulfillment_status == 'fulfilled') {
+	if ($order_status_local == 'on-hold' && get_post_meta($order_id, '_fulfillment_status', true) == 'fulfilled') {
 		//assign statu to that order
 		$billing_company = get_post_meta($order_id, '_billing_company', true);
 		if ($billing_company == 'Lifetime Shutters' || get_current_user_id() == 1) {
-			$order->status = 'wc-inproduction';
+			$order_status_local = 'wc-inproduction';
 		} else {
-			$order->status = 'wc-pending';
+			$order_status_local = 'wc-pending';
 		}
 		WC()->mailer()->get_emails()['WC_Email_New_Order']->trigger($order_id);
 	}
 
-	if ($order->status == 'cancelled') {
+	if ($order_status_local == 'cancelled') {
 		$single_email = 'marian93nes@gmail.com';
 		$multiple_recipients = array_merge(
 			matrix_get_anyhoo_recipients(), // han@
@@ -228,7 +231,8 @@ function rfvc_update_order_status($order_status, $order_id)
 {
 	$order = new WC_Order($order_id);
 
-	if ('processing' == $order_status && ('on-hold' == $order->status || 'pending' == $order->status || 'failed' == $order->status)) {
+	$current_order_status = $order->get_status();
+	if ('processing' == $order_status && ('on-hold' == $current_order_status || 'pending' == $current_order_status || 'failed' == $current_order_status)) {
 		WC()->mailer()->get_emails()['WC_Email_New_Order']->trigger($order_id);
 		$billing_company = get_post_meta($order_id, '_billing_company', true);
 		if ($billing_company == 'Lifetime Shutters' || get_current_user_id() == 1) {

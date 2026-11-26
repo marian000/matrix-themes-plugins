@@ -379,7 +379,8 @@ function deliveries_save_menu_meta_box($post_id)
 		require_once(ABSPATH . 'wp-admin/includes/file.php');
 	}
 
-	if ($_FILES['CSVUpload']) {
+	// Only when a file was actually chosen (the key is missing on every other save_post: PHP 8 warning).
+	if (!empty($_FILES['CSVUpload']['tmp_name'])) {
 		$uploadedfile = $_FILES['CSVUpload'];
 
 		$upload_overrides = array('test_form' => false);
@@ -402,7 +403,7 @@ function deliveries_save_menu_meta_box($post_id)
 	/*
 		 * Upload file CSV for compare deliveries price items order
 		 */
-	if ($_FILES['CSVUploadInvoice']) {
+	if (!empty($_FILES['CSVUploadInvoice']['tmp_name'])) {
 		$uploadedfile = $_FILES['CSVUploadInvoice'];
 
 		$upload_overrides = array('test_form' => false);
@@ -532,23 +533,23 @@ add_filter('wp_mail_from_name', 'wpb_sender_name');
 function container_save_menu_meta_box($post_id)
 {
 
-	if ($_POST['item_price']) {
-		$order = wc_get_order($post_id);
+	if (!empty($_POST['item_price']) && ($order = wc_get_order($post_id))) {
 		$items = $order->get_items();
 		$total_tax = 0;
 		$subtotal_price = 0;
+		$tax_shipping_total = 0;
 
 		foreach ($items as $item_id => $item_data) {
 
-			if ($_POST['item_price'][$item_id]) {
+			if (!empty($_POST['item_price'][$item_id])) {
 
 				wc_update_order_item_meta($item_id, '_line_total', $_POST['item_price'][$item_id]);
 				wc_update_order_item_meta($item_id, '_line_tax', $_POST['item_vat'][$item_id]);
 				wc_update_order_item_meta($item_id, '_line_subtotal', $_POST['item_price'][$item_id]);
 				wc_update_order_item_meta($item_id, '_line_subtotal_tax', $_POST['item_vat'][$item_id]);
 				wc_update_order_item_meta($item_id, '_qty', $_POST['item_qty'][$item_id]);
-				$total_tax = $total_tax + $_POST['item_vat'][$item_id] * $_POST['item_qty'][$item_id];
-				$subtotal_price = $subtotal_price + $_POST['item_price'][$item_id];
+				$total_tax = $total_tax + floatval($_POST['item_vat'][$item_id] ?? 0) * floatval($_POST['item_qty'][$item_id] ?? 0);
+				$subtotal_price = $subtotal_price + floatval($_POST['item_price'][$item_id]);
 			}
 		}
 		foreach ($order->get_items('tax') as $item_id => $item_tax) {
@@ -557,7 +558,7 @@ function container_save_menu_meta_box($post_id)
 		}
 		//$total_price = $subtotal_price + $total_tax;
 		$order_data = $order->get_data();
-		$total_price = $subtotal_price + $total_tax + $order_data['shipping_total'] + $tax_shipping_total;
+		$total_price = $subtotal_price + $total_tax + floatval($order_data['shipping_total']) + floatval($tax_shipping_total);
 		$tax_item_meta_id = key($order_data['tax_lines']);
 		wc_update_order_item_meta($tax_item_meta_id, 'tax_amount', number_format($total_tax, 2, '.', ''));
 		update_post_meta($post_id, '_order_tax', number_format($total_tax, 2, '.', ''));
@@ -569,7 +570,7 @@ function container_save_menu_meta_box($post_id)
 		// if order has a container, find in container_id meta and remove from container meta 'container_orders'
 		$container_id = get_post_meta($post_id, 'container_id', true);
 		$old_container_orders = get_post_meta($container_id, 'container_orders', true);
-		$key = array_search($post_id, $old_container_orders);
+		$key = is_array($old_container_orders) ? array_search($post_id, $old_container_orders) : false;
 		if (false !== $key) {
 			unset($old_container_orders[$key]);
 			update_post_meta($container_id, 'container_orders', $old_container_orders);
@@ -582,6 +583,9 @@ function container_save_menu_meta_box($post_id)
 			update_post_meta($_POST['container'], 'container_orders', array($post_id));
 		} else {
 
+			if (!is_array($container_orders)) {
+				$container_orders = array();
+			}
 			if (!in_array($post_id, $container_orders)) {
 
 				$container_orders[] = $post_id;
@@ -775,7 +779,7 @@ function container_bulk_action_handler($redirect_to, $action, $post_ids)
 			// if order has a container, find in container_id meta and remove from container meta 'container_orders'
 			$container_id = get_post_meta($post_id, 'container_id', true);
 			$old_container_orders = get_post_meta($container_id, 'container_orders', true);
-			$key = array_search($post_id, $old_container_orders);
+			$key = is_array($old_container_orders) ? array_search($post_id, $old_container_orders) : false;
 			if (false !== $key) {
 				unset($old_container_orders[$key]);
 				update_post_meta($container_id, 'container_orders', $old_container_orders);
@@ -788,6 +792,9 @@ function container_bulk_action_handler($redirect_to, $action, $post_ids)
 				update_post_meta($_GET['container'], 'container_orders', array($post_id));
 			} else {
 
+				if (!is_array($container_orders)) {
+					$container_orders = array();
+				}
 				if (!in_array($post_id, $container_orders)) {
 
 					$container_orders[] = $post_id;
@@ -863,7 +870,7 @@ function order_repair_save_meta($post_id)
 		// if order has a container, find in container_id meta and remove from container meta 'container_orders'
 		$container_id = get_post_meta($post_id, 'container_id', true);
 		$old_container_orders = get_post_meta($container_id, 'container_orders', true);
-		$key = array_search($post_id, $old_container_orders);
+		$key = is_array($old_container_orders) ? array_search($post_id, $old_container_orders) : false;
 		if (false !== $key) {
 			unset($old_container_orders[$key]);
 			update_post_meta($container_id, 'container_orders', $old_container_orders);
@@ -872,6 +879,9 @@ function order_repair_save_meta($post_id)
 		if (empty($container_orders)) {
 			update_post_meta($_POST['container-repair'], 'container_orders', array($post_id));
 		} else {
+			if (!is_array($container_orders)) {
+				$container_orders = array();
+			}
 			if (!in_array($post_id, $container_orders)) {
 				$container_orders[] = $post_id;
 				update_post_meta($_POST['container-repair'], 'container_orders', $container_orders);

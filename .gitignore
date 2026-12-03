@@ -14,3 +14,10 @@
 
 /wp-content/plugins/*
 !/wp-content/plugins/shutter-module
+# third-party plugin maintained as a fork (custom cart commands, table storage for the cart list)
+!/wp-content/plugins/bmc_woocom_multisession
+
+# changelogs are kept in docs/ (Markdown never goes under wp-content/, it would be uploaded and publicly readable)
+!/docs
+/docs/*
+!/docs/changelog

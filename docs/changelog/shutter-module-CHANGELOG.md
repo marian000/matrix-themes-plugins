@@ -4,6 +4,72 @@ All notable changes to the Shutter Module plugin are documented here.
 
 ---
 
+## [2026-12-03]
+
+Second item does not keep the stile of the first, `docs/second-item-style-not-kept-analysis-plan.md`
+(steps 1-5 and 8).
+
+### Fixed
+
+- **Stile not shown as selected on a new item or on edit** (`templates/prod-1-all.php`, `templates/prod-individual.php`)
+  - `render_stile_block()` builds one stile block per material, all with `name="property_stile"`, and
+    marked the stile `checked` in every block that lists it. The browser keeps only the last checked radio of
+    the group, so for Ecowood, Biowood, BiowoodPlus and Basswood the stile ended up checked in a hidden block
+    and the visible block showed nothing selected. Affected a new item pre-filled from the first cart item and
+    editing an existing item (`?id=`).
+  - `checked` is now set only in the block of the current material
+    (`$current_material == $material_id`), as the per-material conditions did before the rewrite to
+    `render_stile_block()` (regression from `1fa2ce3` in `prod-1-all.php` and `c472e94` in
+    `prod-individual.php`).
+- **Installation Style not carried to a new Individual Bay item** (`templates/prod-individual.php`)
+  - A new item now reads `property_style` from the first cart item, as `prod-1-all.php` does, so the
+    matching Installation Style radio is pre-selected.
+- **Stiles 459/460/461 missing from the inline option data** (`js/product-script-individual.js`)
+  - The template renders 41mm 1002M/1004M/1006M (beaded) for BiowoodPlus, Basswood and BasswoodPlus, but the
+    local `property_values` list had no entries for them, so the `.property-select` change handler hid and
+    unchecked them and `getStileCode()` had no code for the drawing. Added the three entries after 447, same
+    data as `product3-script-custom.js`. The stile lists per material now match `js/property-values.js`
+    (used by `prod-1-all.php`).
+  - Bumped the `product-script-individual` script version from `1.6.5` to `1.6.6` in
+    `wpse_load_plugin_css()` (`shutter-module.php`). Template and script must be deployed together.
+
+### Added
+
+- **Release notes page** (`inc/release-notes.php`, `inc/release-notes-data.php`), `docs/release-notes-page-plan.md`
+  - New "Release notes" submenu under Shutter Module, listed last (`admin_menu` priority 710, after the
+    theme's Mail Settings / Users Orders / Help Info / Add Notification at 700). Capability `manage_options`.
+  - One card per release, newest first: date, title, one-line summary, then New / Fix / Change rows.
+    Written in plain English for site users, from this changelog and the theme `readme.txt`.
+  - Content is written by hand in `shutter_release_notes_data()`; add a release at the top of it for every
+    batch uploaded to live and upload the file with the batch.
+  - `require_once` for `inc/release-notes.php` in `shutter-module.php`. No JS, no external assets; the CSS
+    (`.mrn-` prefix) is printed inline on this page only. All output escaped.
+
+---
+
+## [2026-11-27]
+
+Reverted on live on 2026-11-30 (helpdesk cron fatal `post_exists()`); the pre-A4 `shutter-module.php` is deployed.
+
+Site speed, `docs/site-speed-remediation-plan.md` (step A4).
+
+### Changed
+
+- **`shutter-module.php`**: the four `dbDelta()` calls for `shutter_attributes`, `shutter_names`,
+  `property_values` and `property_fields` ran on `init` on every request (DESCRIBE + SHOW INDEX on each table).
+  They now run from `shutter_maybe_update_db()` only when the autoloaded option `shutter_db_version` differs from
+  the `SHUTTER_DB_VERSION` constant (`1.0`), then the option is written. Bump the constant whenever one of those
+  four table definitions changes.
+
+### Fixed
+
+- **`ajax/ajax-export-draw-shape.php`**: requires `wp-admin/includes/image.php` (guarded by
+  `function_exists('wp_generate_attachment_metadata')`) next to the existing `file.php` require. It used to be
+  loaded on every request through `wp-admin/includes/upgrade.php` for the `dbDelta()` calls; since A4 it is not,
+  and saving a drawn shape would stop with "Call to undefined function wp_generate_attachment_metadata()".
+
+---
+
 ## [2026-11-26]
 
 ### Fixed
@@ -99,7 +165,35 @@ business decisions on G_post/Tracked, USD Inside/G_post/Colors, Biowood Lock, ne
 - Arched shown for styles 36 and 42, Shaped for 33 and 43.
 - B_Buildout rate shown on the first B-post buildout at any angle, whatever its value.
 
+## [2026-10-11]
+
+### Changed
+
+- **Configurator templates read the cart list through `matrix_multicart_session()`**
+  (`templates/prod-1.php`, `-edit`, `-admin`, `-all`, `prod-2-all.php`, `prod-3.php`, `-edit`,
+  `-admin`, `prod-5.php`, `-edit`, `-admin`, `prod-individual.php`)
+  - The direct SQL read of the `_woocom_multisession` user meta row plus `unserialize()` is replaced
+    by one call to the helper defined by the `bmc_woocom_multisession` plugin
+    (`matrix-multicart-store.php`). The list can now live in a table without touching these templates.
+  - A user without a cart list no longer triggers PHP warnings at that point.
+  - No JS changes, no script version bump.
+
 ## [2026-10-10]
+
+### Changed
+
+- **Shutter Colour guard no longer opens the Colour panel on a material change**
+  (`js/product-script-custom.js`, `product3-script-custom.js`, `product-script-individual.js`,
+  `product5-script-custom.js`, `product5-script-custom-edit.js`)
+  - When the selected Shutter Colour is not available for a newly chosen Material, the colour is
+    still cleared and the inline error is still shown on the field, but `smMarkInvalid()` no longer
+    expands the "Colour, Hinges, Control & Configuration Design" panel while the user is on
+    another step.
+  - The panel header now gets a red "Shutter Colour: please choose again" tag, removed as soon as
+    a valid colour is selected. Clicking it opens the panel.
+  - On a submit attempt the panel is still opened and the error modal shown, as before.
+  - Bumped script versions: `product-script-custom` 1.6.4, `product-script-individual` 1.6.5,
+    `product3-script-custom` 1.6.5, `product5-script-custom` and `-edit` 1.6.6.
 
 ### Fixed
 

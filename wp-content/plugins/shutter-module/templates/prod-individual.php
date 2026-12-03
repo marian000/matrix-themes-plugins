@@ -210,7 +210,7 @@ if (!function_exists('render_stile_block')) {
                 continue;
             }
 
-            $checked = ($property_stile == $stile['value']) ? 'checked' : '';
+            $checked = ($current_material == $material_id && $property_stile == $stile['value']) ? 'checked' : '';
             $img_path = '/wp-content/plugins/shutter-module/imgs/' . $stile['img'];
 
             $output .= '<label>';
@@ -250,8 +250,7 @@ global $wpdb;
 if ($addresses = $wpdb->get_var($wpdb->prepare("SELECT meta_value FROM {$wpdb->usermeta} WHERE user_id = %d AND meta_key = %s", $user_id, $meta_key))) {
 	$addresses = maybe_unserialize($addresses);
 }
-$addresses = $wpdb->get_results("SELECT meta_value FROM `wp_usermeta` WHERE user_id = $user_id AND meta_key = '_woocom_multisession'");
-$userialize_data = unserialize($addresses[0]->meta_value);
+$userialize_data = matrix_multicart_session($user_id);
 $session_key = $userialize_data['customer_id'];
 $session = $wpdb->get_results("SELECT session_value FROM `wp_woocommerce_sessions` WHERE `session_key` LIKE $session_key ");
 $userialize_session = unserialize($session[0]->session_value);
@@ -365,6 +364,7 @@ if (!empty($_GET['id'])) {
 		$first_prod_id = $first_item['product_id'];
 
 		$material = get_post_meta($first_prod_id, 'property_material', true);
+		$property_style = get_post_meta($first_prod_id, 'property_style', true);
 		$bladesize_first = get_post_meta($first_prod_id, 'property_bladesize', true);
 		// Frame Type, Left, Right, Top, Bottom, Ad buildout, Stile
 		$property_frametype = get_post_meta($first_prod_id, 'property_frametype', true);

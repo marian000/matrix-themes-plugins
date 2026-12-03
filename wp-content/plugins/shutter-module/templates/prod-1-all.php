@@ -273,7 +273,7 @@ function render_stile_block($div_name, $material_id, $property_stile, $stile_opt
             continue;
         }
 
-        $checked = ($property_stile == $stile['value']) ? 'checked' : '';
+        $checked = ($current_material == $material_id && $property_stile == $stile['value']) ? 'checked' : '';
         $img_path = '/wp-content/plugins/shutter-module/imgs/' . $stile['img'];
 
         $output .= '<label>';
@@ -377,12 +377,8 @@ if ($addresses) {
     $addresses = maybe_unserialize($addresses);
 }
 
-// Query 2: Multisession data (SECURIZAT cu prepared statement)
-$multisession_data = $wpdb->get_var($wpdb->prepare(
-    "SELECT meta_value FROM {$wpdb->usermeta} WHERE user_id = %d AND meta_key = %s",
-    $user_id, '_woocom_multisession'
-));
-$userialize_data = $multisession_data ? maybe_unserialize($multisession_data) : [];
+// Multisession data (lista de cosuri a userului)
+$userialize_data = matrix_multicart_session($user_id);
 
 // Query 3: Session data (SECURIZAT cu prepared statement)
 $session_key = isset($userialize_data['customer_id']) ? $userialize_data['customer_id'] : 0;
@@ -1396,14 +1392,24 @@ if ($raw_product_id > 0) {
                                                                                     <option value="normal" selected>
                                                                                         Normal
                                                                                     </option>
+                                                                                    <option value="slim">Slim</option>
                                                                                     <option value="flexible">Flexible
                                                                                     </option>
 																				<?php } elseif ($bay_post_type == 'flexible') { ?>
                                                                                     <option value="normal">Normal
                                                                                     </option>
+                                                                                    <option value="slim">Slim</option>
                                                                                     <option value="flexible" selected>
                                                                                         Flexible
                                                                                     </option>
+																				<?php } elseif ($bay_post_type == 'slim') { ?>
+                                                                                    <option value="normal">Normal</option>
+                                                                                    <option value="slim" selected>Slim</option>
+                                                                                    <option value="flexible">Flexible</option>
+																				<?php } else { ?>
+                                                                                    <option value="normal">Normal</option>
+                                                                                    <option value="slim">Slim</option>
+                                                                                    <option value="flexible">Flexible</option>
 																				<?php } ?>
                                                                             </select>
                                                                             <br>

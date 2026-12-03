@@ -4,99 +4,20 @@ jQuery.noConflict();
     $(function () {
 
 
-          // ========== START - customize some properties by user =========
-          var idCustomer = null;
-          var idDealer = null;
-          var selectedPropertyValuesEcowood = "{\"property_field\":\"18\",\"property_value_ids\":[\"188\",\"147\",\"6\"]}";
-          // var selectedPropertyValuesEcowoodShutterColours = "{\"property_field\":\"18\",\"property_value_ids\":[\"188\", \"6\"]}";
 
-          idCustomer = jQuery('input[name="customer_id"]').val();
-          idDealer = jQuery('input[name="dealer_id"]').val();
-
-          // "selected_property_values": "{\"property_field\":\"18\",\"property_value_ids\":[\"188\"]}",
-          if (idCustomer == 274 || idDealer == 274) {
-              selectedPropertyValuesEcowood = "{\"property_field\":\"18\",\"property_value_ids\":[\"188\",\"147\",\"6\"]}"
-          }
-          console.log('idCustomer ', idCustomer);
-          console.log('selectedPropertyValuesEcowood ', selectedPropertyValuesEcowood);
-          // ========== END - customize some properties by user =========
-
-
-        var showBiowood = {};
-        console.log('Show Biowood:', my_showBiowood_object.showBiowood);
-        if (my_showBiowood_object.showBiowood === 'yes') {
-            showBiowood = {
-                "id": 6,
-                "property_id": 18,
-                "value": "Biowood",
-                "created_at": "2015-10-19T20:31:50.000+01:00",
-                "updated_at": "2015-11-08T19:36:15.000+00:00",
-                "code": "paulownia",
-                "uplift": "0.0",
-                "color": "",
-                "all_products": true,
-                "selected_products": "{\"product_ids\":null}",
-                "all_property_values": true,
-                "selected_property_values": "{\"property_field\":null,\"property_value_ids\":null}",
-                "graphic": "none",
-                "image_file_name": null,
-                "image_content_type": null,
-                "image_file_size": null,
-                "image_updated_at": null,
-                "is_active": true,
-                "property": {
-                    "id": 18,
-                    "name": "Material",
-                    "created_at": "2015-10-19T20:30:37.000+01:00",
-                    "updated_at": "2015-10-19T21:47:55.000+01:00",
-                    "code": "material",
-                    "sort": 0,
-                    "help_text": "",
-                    "input_type": "select"
-                }
-            };
-        }
-
-
-
-
-        var showBasswood = {};
-        console.log('Show Basswood:', my_showBiowood_object.showBasswood);
-        if (my_showBiowood_object.showBasswood === 'yes') {
-            showBasswood = {
-                "id": 147,
-                "property_id": 18,
-                "value": "Basswood",
-                "created_at": "2015-10-19T20:32:01.000+01:00",
-                "updated_at": "2015-10-19T20:32:01.000+01:00",
-                "code": "basswood",
-                "uplift": "0.0",
-                "color": "",
-                "all_products": true,
-                "selected_products": "{\"product_ids\":null}",
-                "all_property_values": true,
-                "selected_property_values": "{\"property_field\":null,\"property_value_ids\":null}",
-                "graphic": "none",
-                "image_file_name": null,
-                "image_content_type": null,
-                "image_file_size": null,
-                "image_updated_at": null,
-                "is_active": true,
-                "property": {
-                    "id": 18,
-                    "name": "Material",
-                    "created_at": "2015-10-19T20:30:37.000+01:00",
-                    "updated_at": "2015-10-19T21:47:55.000+01:00",
-                    "code": "material",
-                    "sort": 0,
-                    "help_text": "",
-                    "input_type": "select"
-                }
-            }
-        }
-
-
-        // ========== END - customize some properties by user =========
+         // La începutul product3-script-custom.js, după jQuery closure opener:    
+        // property_values.push({                                                    
+        //     id: 171,                                                              
+        //     property_id: 10,                                                      
+        //     value: 'P4028X',                                                      
+        //     code: 'BL90',                                                         
+        //     all_products: false,                                                  
+        //     selected_products: '{"product_ids":["74","75","76","77"]}',           
+        //     all_property_values: true,                                            
+        //     selected_property_values:                                             
+        // '{"property_field":"18","property_value_ids":null}',                      
+        //     image_file_name: 'P4028X.png',                                        
+        // }); 
 
 
         $(".show-next-panel").click(function () {
@@ -223,8 +144,70 @@ jQuery.noConflict();
             return data;
         }
 
+        //fields whose value must stay valid for the selected material
+        var SM_FILTER_READY = false;
+        var SM_GUARDED_FIELDS = ['property_shuttercolour'];
+        var SM_GUARDED_LABELS = {property_shuttercolour: 'Shutter Colour'};
+
+        //check if a value is still present in a filtered list of property values
+        function smValueInList(val, values) {
+            if (val === '' || val === null || typeof val === 'undefined') return true;
+            for (var i = 0; i < values.length; i++) {
+                if (String(values[i].id) === String(val)) return true;
+            }
+            return false;
+        }
+
+        //a guarded field only counts when it is present and visible on the page
+        function smIsFieldInUse(id) {
+            //presence only: a collapsed accordion panel makes the field ":hidden"
+            //even though it is part of the configuration and gets submitted
+            return $('#' + id).length > 0;
+        }
+
+        //check a guarded field against the currently selected material
+        function smIsGuardedFieldValid(id) {
+            var material_val = $('#property_material').val();
+            if (!material_val) return true;
+
+            var material_field_id = getPropertyIdByCode('property_material');
+            var field_id = getPropertyIdByCode(id);
+            var allowed = getRelatedFieldData(field_id, material_field_id, material_val);
+
+            return smValueInList($('#' + id).val(), allowed);
+        }
+
+        function smMarkInvalid(id, msg, reveal) {
+            $('span.error-text.sm-mismatch[data-for="' + id + '"]').remove();
+            $('span.sm-panel-flag[data-for="' + id + '"]').remove();
+            var $el = $('#' + id);
+            var $c = $el.prev('.select2-container');
+            //flag survives the value being cleared, so the submit guard still blocks
+            $el.attr('data-sm-invalid', '1');
+            //open the panel only on a submit attempt; a material change must not move the user
+            if (reveal && $.fn.collapse) $el.closest('.panel').find('.panel-collapse').collapse('show');
+            ($c.length ? $c : $el).addClass('error-field');
+            $('<span class="error-text sm-mismatch" data-for="' + id + '">' + msg + '</span>')
+                .insertAfter($c.length ? $c : $el);
+            //flag the panel header instead, so the user sees it needs attention before reaching it
+            $el.closest('.panel').find('.panel-heading .panel-title a').first().append(
+                '<span class="sm-panel-flag" data-for="' + id + '" style="margin-left:8px;padding:2px 8px;border-radius:3px;background:#d9534f;color:#fff;font-size:12px;font-weight:normal;">' +
+                (SM_GUARDED_LABELS[id] || 'Selection') + ': please choose again</span>');
+        }
+
+        function smClearInvalid(id) {
+            $('span.error-text.sm-mismatch[data-for="' + id + '"]').remove();
+            $('span.sm-panel-flag[data-for="' + id + '"]').remove();
+            $('#' + id).removeAttr('data-sm-invalid')
+                .removeClass('error-field').prev('.select2-container').removeClass('error-field');
+        }
+
         function loadItems(property_code, values) {
-            $('#' + property_code).select2({
+            var $el = $('#' + property_code);
+            var guarded = SM_FILTER_READY && SM_GUARDED_FIELDS.indexOf(property_code) > -1;
+            var wasValid = guarded ? smValueInList($el.val(), values) : true;
+
+            $el.select2({
                 data: {
                     results: values,
                     text: 'name'
@@ -236,6 +219,16 @@ jQuery.noConflict();
                     return m;
                 }
             });
+
+            if (!guarded) return;
+
+            if (wasValid) {
+                smClearInvalid(property_code);
+            } else {
+                //select2 v3 keeps the old value when it is missing from the new list
+                $el.select2('val', '');
+                smMarkInvalid(property_code, 'Not available for the selected Material — please choose again.');
+            }
         }
 
         //adds error to field or select box
@@ -2416,7 +2409,7 @@ jQuery.noConflict();
                 "code": "BL90",
                 "uplift": "0.0",
                 "color": "",
-                "all_products": false,
+                "all_products": true,
                 "selected_products": "{\"product_ids\":[\"74\",\"75\",\"76\",\"77\"]}",
                 "all_property_values": true,
                 "selected_property_values": "{\"property_field\":\"18\",\"property_value_ids\":null}",
@@ -7421,6 +7414,8 @@ jQuery.noConflict();
             }
 
         ];
+
+        
         var property_fields = [{
             "id": 6,
             "name": " Room",
@@ -7627,6 +7622,37 @@ jQuery.noConflict();
             dropdownAutoWidth: true
         });
 
+        //enable the material/colour guard only after the whole synchronous init is done,
+        //so saved values are not wiped while the page is being built in edit mode
+        setTimeout(function () {
+            SM_FILTER_READY = true;
+        }, 0);
+
+        //block submit when a guarded field does not match the selected material.
+        //capture phase: runs before the jQuery handlers bound in custom-scripts.js
+        var sm_form = document.getElementById('add-product-single-form');
+        if (sm_form) {
+            sm_form.addEventListener('click', function (ev) {
+                var $btn = $(ev.target).closest('.update-btn, .update-btn-admin, .btn-success');
+                if (!$btn.length) return;
+
+                for (var i = 0; i < SM_GUARDED_FIELDS.length; i++) {
+                    var fid = SM_GUARDED_FIELDS[i];
+                    if (!smIsFieldInUse(fid)) continue;
+                    if ($('#' + fid).attr('data-sm-invalid') === '1' || !smIsGuardedFieldValid(fid)) {
+                        ev.preventDefault();
+                        ev.stopPropagation();
+                        smMarkInvalid(fid, 'Not available for the selected Material.', true);
+                        showErrorModal(
+                            'Shutter Colour',
+                            'Selected Shutter Colour is not available for the chosen Material. Please select a valid colour.'
+                        );
+                        return;
+                    }
+                }
+            }, true);
+        }
+
         $("#property_width, #property_height").change(function () {
             // if height is more then 2000 then hide stile where data-title contain string '41mm'
             hideStileByHeight(1800);
@@ -7689,6 +7715,10 @@ jQuery.noConflict();
                         }
                     }
                 }
+            }
+
+            if (smIsGuardedFieldValid('property_shuttercolour')) {
+                smClearInvalid('property_shuttercolour');
             }
         });
 
@@ -8958,7 +8988,7 @@ jQuery.noConflict();
             $(element).find("input").attr("name", id);
             $(element).find("input").attr("value", "yes");
 
-            $(element).find(".extra-column-label").append("<select id='buildout-select' name='bay-post-type'><option value='normal'>Normal</option><option value='flexible'>Flexible</option></select>");
+            $(element).find(".extra-column-label").append("<select id='buildout-select' name='bay-post-type'><option value='normal'>Normal</option><option value='slim'>Slim</option><option value='flexible'>Flexible</option></select>");
 
 
             // if (configuration[id] !== 'undefined') {
@@ -9073,7 +9103,7 @@ jQuery.noConflict();
             $(element).find(".extra-column-label").html(label);
             $(element).find("input").remove();
             if (character === 'b') {
-                $(element).find(".extra-column-label").append("<select id='buildout-select' name='bay-post-type'><option value='normal'>Normal</option><option value='flexible'>Flexible</option></select>");
+                $(element).find(".extra-column-label").append("<select id='buildout-select' name='bay-post-type'><option value='normal'>Normal</option><option value='slim'>Slim</option><option value='flexible'>Flexible</option></select>");
             } else if (character === 't') {
                 $(element).find(".extra-column-label").append("<select id='buildout-select-t' name='t-post-type'><option value='normal'>Normal</option><option value='adjustable'>Adjustable</option></select>");
             }

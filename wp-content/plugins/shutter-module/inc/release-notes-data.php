@@ -1,0 +1,331 @@
+<?php
+/**
+ * Release notes content for the Shutter Module > Release notes admin page.
+ *
+ * Written by hand for site users (admin staff, dealer support), in plain
+ * English: what changed and what it means for them. No file names, function
+ * names, meta keys or commit hashes.
+ *
+ * For every batch uploaded to live, add a new release at the top of the
+ * array and upload this file with the batch.
+ *
+ * Each release:
+ * - date    (string) Y-m-d, the day the batch went live.
+ * - title   (string) 3-7 words.
+ * - summary (string) One sentence.
+ * - items   (array)  Each item has a 'type' (new, fix or change) and a 'text'.
+ *
+ * @package Shutter_Module
+ */
+
+if ( ! defined( 'ABSPATH' ) ) {
+	exit; // Exit if accessed directly.
+}
+
+if ( ! function_exists( 'shutter_release_notes_data' ) ) {
+	/**
+	 * Return the list of releases shown on the Release notes page.
+	 *
+	 * @return array[] Releases, newest first.
+	 */
+	function shutter_release_notes_data() {
+		return array(
+			array(
+				'date'    => '2026-12-03',
+				'title'   => 'Stile choices and page errors',
+				'summary' => 'Stile and Installation Style choices carry over correctly again, several pages that showed a critical error open again, and admin text is back to the standard WordPress size.',
+				'items'   => array(
+					array(
+						'type' => 'fix',
+						'text' => 'When you add another item or edit an existing one, the chosen stile shows as selected again on the Shutter and Individual Bay forms. For Ecowood, Biowood, BiowoodPlus and Basswood it was ticked in a hidden list, so nothing looked selected.',
+					),
+					array(
+						'type' => 'fix',
+						'text' => 'A new Individual Bay item now starts with the Installation Style of the first item in the order, as the Shutter form already did.',
+					),
+					array(
+						'type' => 'fix',
+						'text' => 'The 41mm beaded stiles (1002M, 1004M, 1006M) for BiowoodPlus, Basswood and BasswoodPlus no longer disappear from the Individual Bay form when the material changes, and they now appear on the shutter drawing.',
+					),
+					array(
+						'type' => 'fix',
+						'text' => 'Delivery ETA, Order History and Repairs open again for accounts that are not dealers, employees or salesmen, and for dealers with no employees, instead of showing "There has been a critical error". Dealers, employees and salesmen see the same orders as before.',
+					),
+					array(
+						'type' => 'fix',
+						'text' => 'A repair whose original order has been deleted no longer stops the Delivery ETA and Repairs pages; that row is skipped.',
+					),
+					array(
+						'type' => 'fix',
+						'text' => 'Add New Container, and any container with no orders yet, no longer shows a critical error in the Container Orders box.',
+					),
+					array(
+						'type' => 'fix',
+						'text' => 'The order edit page heading shows the LF number again, for example "Order LF026476" instead of "Order #26476".',
+					),
+					array(
+						'type' => 'fix',
+						'text' => 'Text in the admin area uses the standard WordPress size and weight again: usernames on the Users list no longer look larger and bolder than the other columns, and ticket titles on the Tickets list no longer look bolder. Tables and text on Users Graphics, Groups, Users Orders and the Container Orders box are back to the standard, slightly smaller size; buttons are unchanged.',
+					),
+					array(
+						'type' => 'new',
+						'text' => 'This Release notes page under Shutter Module lists what changed and what was fixed in each release, newest first.',
+					),
+				),
+			),
+			array(
+				'date'    => '2026-11-30',
+				'title'   => 'Container lists and resent PDFs',
+				'summary' => 'Loading orders into a container is more reliable and reports what happened, and resent order PDFs no longer carry the admin Edit column.',
+				'items'   => array(
+					array(
+						'type' => 'fix',
+						'text' => 'Load LF-s list on a container no longer fails for orders that have never been in a container.',
+					),
+					array(
+						'type' => 'change',
+						'text' => 'The LF lists accept references separated by commas, spaces, tabs or new lines, in lower or upper case, with a name after the reference (for example "LF026521 - Name"). Other words and numbers in the list are ignored.',
+					),
+					array(
+						'type' => 'new',
+						'text' => 'After Load LF-s list or Change LF-s status list, the container box shows how many orders were added or changed, which references were not found, and an error message if the request fails. It also lists the orders already in the container.',
+					),
+					array(
+						'type' => 'change',
+						'text' => 'Both container list actions now work only for logged-in users who can edit the container.',
+					),
+					array(
+						'type' => 'fix',
+						'text' => 'Order PDFs resent with Send Mail from the admin order page no longer include the admin Edit column.',
+					),
+				),
+			),
+			array(
+				'date'    => '2026-11-27',
+				'title'   => 'Faster My Orders page',
+				'summary' => 'The My Orders page loads faster for dealers.',
+				'items'   => array(
+					array(
+						'type' => 'change',
+						'text' => 'My Orders loads faster for dealers: the m2 sales chart reads only the last 12 months. Administrators and other accounts with no order list now see an empty orders table instead of the latest 250 orders of the whole site.',
+					),
+				),
+			),
+			array(
+				'date'    => '2026-11-26',
+				'title'   => 'Checkout and emails after server upgrade',
+				'summary' => 'Placing orders and sending order emails work again after the server upgrade, with smaller fixes to the cart tables, the orders list and the app cart.',
+				'items'   => array(
+					array(
+						'type' => 'fix',
+						'text' => 'Placing an order works again after the server upgrade. Before, it could fail and leave an empty pending order.',
+					),
+					array(
+						'type' => 'fix',
+						'text' => 'Checkout no longer stops with "No shipping method has been selected" when a cart gets no shipping rate; a £0 "By Sea" rate is used instead.',
+					),
+					array(
+						'type' => 'fix',
+						'text' => 'Order emails are sent again on Place order, on Send Mail from the admin order page and for revised orders. They had stopped because the order PDF could not be built after the server upgrade.',
+					),
+					array(
+						'type' => 'fix',
+						'text' => 'The Clone button of Individual Bay items in the cart and order tables now opens the Individual Bay form; its link was broken. Items that cannot be cloned no longer show the button.',
+					),
+					array(
+						'type' => 'change',
+						'text' => 'The orders list (WooCommerce > Orders) shows the customer account name after the LF number instead of the billing name, in a smaller font.',
+					),
+					array(
+						'type' => 'fix',
+						'text' => 'In the app cart item table, the Qty and Total columns use the item quantity (at least 1) instead of showing warnings.',
+					),
+				),
+			),
+			array(
+				'date'    => '2026-11-18',
+				'title'   => 'Other colour order totals',
+				'summary' => 'Orders with Other colour total correctly again, and two people can work on the same order at once.',
+				'items'   => array(
+					array(
+						'type' => 'fix',
+						'text' => 'Orders with "Other colour" are no longer treated as POS orders, so the total includes sea freight and its VAT again: at checkout, on Recalculate Order and when an admin edits an item.',
+					),
+					array(
+						'type' => 'fix',
+						'text' => 'When an admin edits an item on an order, lines of £1,000 or more no longer break the VAT, and Other colour lines keep their quantity.',
+					),
+					array(
+						'type' => 'change',
+						'text' => 'Two people can keep the same order open in wp-admin without the "currently editing" take-over prompt. If both press Update, the last save wins.',
+					),
+				),
+			),
+			array(
+				'date'    => '2026-11-05',
+				'title'   => 'Resent PDFs and Anyhoo emails',
+				'summary' => 'Order PDFs resent from the admin order page include the customer details, and Kevin no longer receives the Anyhoo emails.',
+				'items'   => array(
+					array(
+						'type' => 'fix',
+						'text' => 'Order PDFs resent with Send Mail from the admin order page now include the customer table (customer, client details, order date, reference, address, contact), like the PDF sent with a new order.',
+					),
+					array(
+						'type' => 'change',
+						'text' => 'Kevin is removed from the Anyhoo order emails and ticket replies, and Han replaces Kevin in the email greetings.',
+					),
+				),
+			),
+			array(
+				'date'    => '2026-10-21',
+				'title'   => 'Faster edit screens, correct report totals',
+				'summary' => 'Edit screens in wp-admin open quickly, two report totals add up correctly, each user can be suspended separately, and Anyhoo emails go to Kevin and Han.',
+				'items'   => array(
+					array(
+						'type' => 'fix',
+						'text' => 'Order, page and product edit screens in wp-admin open quickly again; they took about 22 seconds because of the Custom Fields box.',
+					),
+					array(
+						'type' => 'fix',
+						'text' => 'Users Graphics page: monthly SQM is added up as plain numbers instead of formatted text, so months of 1,000 SQM or more are counted correctly.',
+					),
+					array(
+						'type' => 'fix',
+						'text' => 'Container Orders Prices box: the repair order total is kept as a number before it is added up, instead of a comma-formatted value.',
+					),
+					array(
+						'type' => 'fix',
+						'text' => '"Suspended Dealer? (no add orders)" can now be set and cleared on employee and salesman profiles, so each user is suspended or reactivated separately.',
+					),
+					array(
+						'type' => 'change',
+						'text' => 'Anyhoo order emails (Cancelled, On hold, order CSV for favourite dealers) and ticket replies go to Kevin and Han instead of Caroline.',
+					),
+				),
+			),
+			array(
+				'date'    => '2026-10-16',
+				'title'   => 'Per-material pricing fixes',
+				'summary' => 'Price fields are checked when saved, per-material rates are used the same way in GBP and USD, and each item keeps the rates it was priced with.',
+				'items'   => array(
+					array(
+						'type' => 'fix',
+						'text' => 'Price fields on user profiles and in the global settings are checked on save: a comma decimal is accepted and values are rounded to 2 decimals. Negative or non-numeric values are rejected and the old value is kept.',
+					),
+					array(
+						'type' => 'fix',
+						'text' => 'The Pound and Dollar tabs of the global price settings can only be saved by administrators.',
+					),
+					array(
+						'type' => 'change',
+						'text' => 'G-post and Tracked extra tracks use a per-material rate set at any level, dealer or global. The default 3% and £71/m apply only when no rate is set anywhere.',
+					),
+					array(
+						'type' => 'change',
+						'text' => 'USD prices now include the Inside and G-post charges when a USD rate is set for them, and the USD colour surcharge can be set per material. USD for 4008T, T-post blackout and B-post blackout can be set per user and per material and is copied to employees.',
+					),
+					array(
+						'type' => 'change',
+						'text' => 'Biowood and BiowoodPlus locks use the per-material Lock rate when one is set, otherwise a fixed £58. A negative per-material rate counts as 0.',
+					),
+					array(
+						'type' => 'fix',
+						'text' => 'When an admin adds an item to a customer\'s existing order, the item is priced with that customer\'s rates.',
+					),
+					array(
+						'type' => 'new',
+						'text' => 'Each item keeps the rates it was priced with, and the order item table shows them. 4008T, Bay Angle on slim posts, Lock, Arched and Shaped styles and B-post buildout now show what was charged.',
+					),
+				),
+			),
+			array(
+				'date'    => '2026-10-11',
+				'title'   => 'Login, cart limit and stiles',
+				'summary' => 'Login problems are fixed, each user can keep up to 100 unfinished orders, and the Shutter & Blackout Blind form lists all Basswood stiles.',
+				'items'   => array(
+					array(
+						'type' => 'fix',
+						'text' => 'A failed login shows the error message instead of silently returning to the login page.',
+					),
+					array(
+						'type' => 'fix',
+						'text' => 'Logged-out users are sent to the login page without the browser remembering the redirect, which kept sending some users back to the login page.',
+					),
+					array(
+						'type' => 'new',
+						'text' => 'Each user can keep up to 100 unfinished orders on My Orders; a message is shown when the limit is reached.',
+					),
+					array(
+						'type' => 'fix',
+						'text' => 'The Shutter & Blackout Blind form lists the 41mm beaded stiles (1002M, 1004M, 1006M) for Basswood and BasswoodPlus, and the saved stile is pre-selected when a Basswood or BasswoodPlus item is edited.',
+					),
+					array(
+						'type' => 'change',
+						'text' => 'If the chosen Shutter Colour is not available for a newly chosen material, the colour is cleared and the Colour panel header shows a red "Shutter Colour: please choose again" tag, instead of the panel opening on its own.',
+					),
+				),
+			),
+			array(
+				'date'    => '2026-03-31',
+				'title'   => 'Tablet app Basswood orders',
+				'summary' => 'Basswood and BasswoodPlus items sent from the tablet app reach the order again.',
+				'items'   => array(
+					array(
+						'type' => 'fix',
+						'text' => 'Basswood and BasswoodPlus items sent from the tablet app were created but not added to the app cart, which left the order table empty. They are now added, with the correct USD price.',
+					),
+				),
+			),
+			array(
+				'date'    => '2026-02-26',
+				'title'   => 'Repair email resend and history',
+				'summary' => 'Repair notification emails can be resent from the repair order, and every send is recorded.',
+				'items'   => array(
+					array(
+						'type' => 'new',
+						'text' => 'A Send Repair Email box on the repair order lets you resend the notification email.',
+					),
+					array(
+						'type' => 'new',
+						'text' => 'Each send is recorded with the date and time, the result and the user who sent it.',
+					),
+					array(
+						'type' => 'new',
+						'text' => 'Repair notification emails carry the repair images as attachments.',
+					),
+					array(
+						'type' => 'fix',
+						'text' => 'Updating a product in the configurator no longer fails with "Invalid security token", and saving no longer hangs when a warning appeared in the reply.',
+					),
+				),
+			),
+			array(
+				'date'    => '2026-02-11',
+				'title'   => 'Group dashboard and tables',
+				'summary' => 'The Group pages in wp-admin get a new look and tables you can search, sort and export.',
+				'items'   => array(
+					array(
+						'type' => 'new',
+						'text' => 'The Group Dashboard has a new look: gradient chart columns, cards, styled headers and totals.',
+					),
+					array(
+						'type' => 'new',
+						'text' => 'The admin Group pages have tables with search, sorting and export (Copy, CSV, Excel, Print).',
+					),
+					array(
+						'type' => 'fix',
+						'text' => 'The tables load on the admin Group pages and on every tab without errors.',
+					),
+					array(
+						'type' => 'fix',
+						'text' => 'The Month column sorts by date and the Month SQM tab sorts by number, instead of alphabetically.',
+					),
+					array(
+						'type' => 'change',
+						'text' => 'Months with no orders are shown in muted text.',
+					),
+				),
+			),
+		);
+	}
+}

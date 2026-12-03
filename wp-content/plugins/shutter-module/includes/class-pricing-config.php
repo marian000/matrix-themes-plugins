@@ -79,13 +79,14 @@ class PricingConfig {
 	 * @var array<int, array{key: string, alu_discount: bool}>
 	 */
 	const MATERIALS = array(
+		187 => array( 'key' => 'Earth',        'alu_discount' => true ),
 		188 => array( 'key' => 'Ecowood',      'alu_discount' => false ),
+		137 => array( 'key' => 'Green',        'alu_discount' => false ),
 		5   => array( 'key' => 'EcowoodPlus',  'alu_discount' => false ),
-		6   => array( 'key' => 'Biowood',      'alu_discount' => false ),
 		138 => array( 'key' => 'BiowoodPlus',  'alu_discount' => false ),
+		6   => array( 'key' => 'Biowood',      'alu_discount' => false ),
 		147 => array( 'key' => 'Basswood',     'alu_discount' => false ),
 		139 => array( 'key' => 'BasswoodPlus', 'alu_discount' => false ),
-		187 => array( 'key' => 'Earth',        'alu_discount' => true ),
 	);
 
 	/*
@@ -710,6 +711,52 @@ class PricingConfig {
 			return self::MATERIALS[ $material_id ]['key'];
 		}
 		return false;
+	}
+
+	/*
+	|--------------------------------------------------------------------------
+	| EcowoodExpress Rate Methods
+	|--------------------------------------------------------------------------
+	|
+	| EcowoodExpress shares material ID 188 with Ecowood but uses a separate
+	| meta key 'EcowoodExpress' for its base rate, USD rate, and tax rate.
+	|
+	*/
+
+	/**
+	 * Get the GBP rate for EcowoodExpress.
+	 *
+	 * Uses the 'EcowoodExpress' meta key with user > global (post ID 1) fallback.
+	 *
+	 * @since 1.0.0
+	 * @return float The EcowoodExpress GBP rate per SQM.
+	 */
+	public function getExpressRate() {
+		return $this->getRate( 'EcowoodExpress' );
+	}
+
+	/**
+	 * Get the USD rate for EcowoodExpress.
+	 *
+	 * Resolves 'EcowoodExpress-dolar' with user > global fallback.
+	 *
+	 * @since 1.0.0
+	 * @return float The EcowoodExpress USD rate per SQM.
+	 */
+	public function getExpressDolarRate() {
+		return $this->getUsdRate( 'EcowoodExpress' );
+	}
+
+	/**
+	 * Get the tax rate for EcowoodExpress.
+	 *
+	 * Resolves 'EcowoodExpress_tax' with user > global fallback.
+	 *
+	 * @since 1.0.0
+	 * @return float The EcowoodExpress tax rate percentage.
+	 */
+	public function getExpressTaxRate() {
+		return $this->getTaxRate( 'EcowoodExpress' );
 	}
 
 	/*

@@ -19,6 +19,7 @@ require_once plugin_dir_path(__FILE__) . 'API/add-new-shutter-api.php';
 //require_once plugin_dir_path(__FILE__) . 'inc/register-users-excel.php';
 require_once plugin_dir_path(__FILE__) . 'inc/custom-logs.php';
 require_once plugin_dir_path(__FILE__) . 'inc/appCart.php';
+require_once plugin_dir_path(__FILE__) . 'inc/release-notes.php';
 
 require_once('inc/frontend-media.php');
 require_once('inc/shortcodes.php');
@@ -252,24 +253,24 @@ function wpse_load_plugin_css()
 	}
 
 	if (in_array('prod1', $classes)) {
-		wp_enqueue_script('product-script-custom', $plugin_url . 'js/product-script-custom.js', array('shutter-property-values'), '1.6.3', true);
+		wp_enqueue_script('product-script-custom', $plugin_url . 'js/product-script-custom.js', array('shutter-property-values'), '1.6.4', true);
 	}
 	if (in_array('prodIndividual', $classes)) {
-		wp_enqueue_script('product-script-individual', $plugin_url . 'js/product-script-individual.js', array('shutter-property-values'), '1.6.4', true);
+		wp_enqueue_script('product-script-individual', $plugin_url . 'js/product-script-individual.js', array('shutter-property-values'), '1.6.6', true);
 	}
 
 	// blackout blind
 	if (in_array('prod3', $classes)) {
-		wp_enqueue_script('product3-script-custom', $plugin_url . 'js/product3-script-custom.js', array('shutter-property-values'), '1.6.4', true);
+		wp_enqueue_script('product3-script-custom', $plugin_url . 'js/product3-script-custom.js', array('shutter-property-values'), '1.6.5', true);
 	}
 
 	// batten
 	if (in_array('prod5', $classes) && !is_page(534) && !is_page(13685)) {
-		wp_enqueue_script('product5-script-custom', $plugin_url . 'js/product5-script-custom.js', array('shutter-property-values'), '1.6.5', true);
+		wp_enqueue_script('product5-script-custom', $plugin_url . 'js/product5-script-custom.js', array('shutter-property-values'), '1.6.6', true);
 	}
 
 	if (in_array('prod5', $classes) && (is_page(534) || is_page(13685))) {
-		wp_enqueue_script('product5-script-custom-edit', $plugin_url . 'js/product5-script-custom-edit.js', array('shutter-property-values'), '1.6.5', true);
+		wp_enqueue_script('product5-script-custom-edit', $plugin_url . 'js/product5-script-custom-edit.js', array('shutter-property-values'), '1.6.6', true);
 	}
 }
 

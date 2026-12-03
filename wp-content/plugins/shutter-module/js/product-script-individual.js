@@ -144,6 +144,7 @@ jQuery.noConflict();
         //fields whose value must stay valid for the selected material
         var SM_FILTER_READY = false;
         var SM_GUARDED_FIELDS = ['property_shuttercolour'];
+        var SM_GUARDED_LABELS = {property_shuttercolour: 'Shutter Colour'};
 
         //check if a value is still present in a filtered list of property values
         function smValueInList(val, values) {
@@ -173,20 +174,27 @@ jQuery.noConflict();
             return smValueInList($('#' + id).val(), allowed);
         }
 
-        function smMarkInvalid(id, msg) {
+        function smMarkInvalid(id, msg, reveal) {
             $('span.error-text.sm-mismatch[data-for="' + id + '"]').remove();
+            $('span.sm-panel-flag[data-for="' + id + '"]').remove();
             var $el = $('#' + id);
             var $c = $el.prev('.select2-container');
             //flag survives the value being cleared, so the submit guard still blocks
             $el.attr('data-sm-invalid', '1');
-            if ($.fn.collapse) $el.closest('.panel').find('.panel-collapse').collapse('show');
+            //open the panel only on a submit attempt; a material change must not move the user
+            if (reveal && $.fn.collapse) $el.closest('.panel').find('.panel-collapse').collapse('show');
             ($c.length ? $c : $el).addClass('error-field');
             $('<span class="error-text sm-mismatch" data-for="' + id + '">' + msg + '</span>')
                 .insertAfter($c.length ? $c : $el);
+            //flag the panel header instead, so the user sees it needs attention before reaching it
+            $el.closest('.panel').find('.panel-heading .panel-title a').first().append(
+                '<span class="sm-panel-flag" data-for="' + id + '" style="margin-left:8px;padding:2px 8px;border-radius:3px;background:#d9534f;color:#fff;font-size:12px;font-weight:normal;">' +
+                (SM_GUARDED_LABELS[id] || 'Selection') + ': please choose again</span>');
         }
 
         function smClearInvalid(id) {
             $('span.error-text.sm-mismatch[data-for="' + id + '"]').remove();
+            $('span.sm-panel-flag[data-for="' + id + '"]').remove();
             $('#' + id).removeAttr('data-sm-invalid')
                 .removeClass('error-field').prev('.select2-container').removeClass('error-field');
         }
@@ -9022,6 +9030,93 @@ jQuery.noConflict();
                     "input_type": "select"
                 }
             }, {
+                "id": 459,
+                "property_id": 19,
+                "value": "41mm 1002M (beaded butt)",
+                "created_at": null,
+                "updated_at": null,
+                "code": "RFS 50.8",
+                "uplift": "0.0",
+                "color": "",
+                "all_products": true,
+                "selected_products": "{\"product_ids\":null}",
+                "all_property_values": false,
+                "selected_property_values": "{\"property_field\":\"18\",\"property_value_ids\":[\"138\",\"139\",\"147\"]}",
+                "graphic": "none",
+                "image_file_name": null,
+                "image_content_type": null,
+                "image_file_size": null,
+                "image_updated_at": null,
+                "is_active": true,
+                "property": {
+                    "id": 19,
+                    "name": "Stile",
+                    "created_at": "2016-01-06T07:03:20.000+00:00",
+                    "updated_at": "2016-01-06T07:15:59.000+00:00",
+                    "code": "stile",
+                    "sort": null,
+                    "help_text": "",
+                    "input_type": "select"
+                }
+            }, {
+                "id": 460,
+                "property_id": 19,
+                "value": "41mm 1004M (beaded rebate)",
+                "created_at": null,
+                "updated_at": null,
+                "code": "RFS 50.8",
+                "uplift": "0.0",
+                "color": "",
+                "all_products": true,
+                "selected_products": "{\"product_ids\":null}",
+                "all_property_values": false,
+                "selected_property_values": "{\"property_field\":\"18\",\"property_value_ids\":[\"138\",\"139\",\"147\"]}",
+                "graphic": "none",
+                "image_file_name": null,
+                "image_content_type": null,
+                "image_file_size": null,
+                "image_updated_at": null,
+                "is_active": true,
+                "property": {
+                    "id": 19,
+                    "name": "Stile",
+                    "created_at": "2016-01-06T07:03:20.000+00:00",
+                    "updated_at": "2016-01-06T07:15:59.000+00:00",
+                    "code": "stile",
+                    "sort": null,
+                    "help_text": "",
+                    "input_type": "select"
+                }
+            }, {
+                "id": 461,
+                "property_id": 19,
+                "value": "41mm 1006M (beaded D-mould)",
+                "created_at": null,
+                "updated_at": null,
+                "code": "RFS 50.8",
+                "uplift": "0.0",
+                "color": "",
+                "all_products": true,
+                "selected_products": "{\"product_ids\":null}",
+                "all_property_values": false,
+                "selected_property_values": "{\"property_field\":\"18\",\"property_value_ids\":[\"138\",\"139\",\"147\"]}",
+                "graphic": "none",
+                "image_file_name": null,
+                "image_content_type": null,
+                "image_file_size": null,
+                "image_updated_at": null,
+                "is_active": true,
+                "property": {
+                    "id": 19,
+                    "name": "Stile",
+                    "created_at": "2016-01-06T07:03:20.000+00:00",
+                    "updated_at": "2016-01-06T07:15:59.000+00:00",
+                    "code": "stile",
+                    "sort": null,
+                    "help_text": "",
+                    "input_type": "select"
+                }
+            }, {
                 "id": 457,
                 "property_id": 17,
                 "value": "A400 (Surfmist)",
@@ -9324,7 +9419,7 @@ jQuery.noConflict();
                     if ($('#' + fid).attr('data-sm-invalid') === '1' || !smIsGuardedFieldValid(fid)) {
                         ev.preventDefault();
                         ev.stopPropagation();
-                        smMarkInvalid(fid, 'Not available for the selected Material.');
+                        smMarkInvalid(fid, 'Not available for the selected Material.', true);
                         showErrorModal(
                             'Shutter Colour',
                             'Selected Shutter Colour is not available for the chosen Material. Please select a valid colour.'

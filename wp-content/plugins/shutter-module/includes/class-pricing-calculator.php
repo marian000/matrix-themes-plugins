@@ -253,6 +253,15 @@ class PricingCalculator {
 			$this->sqm_value_blackout = 0;
 			$sqm_parts = blackoutSqms( $this->products );
 
+			// TODO (needs business confirmation before changing):
+			// The 1 sqm minimum is currently enforced PER SECTION, not on the total.
+			// Every panel under 1 sqm is billed as a full 1 sqm, so a 3-panel unit of
+			// [0.62, 1.25, 0.60] bills 1 + 1.25 + 1 = 3.25 sqm instead of the real 2.47 sqm.
+			// That surcharge is then multiplied by the per-sqm blackoutblind rate
+			// (see applyFrameTypeSurcharges()), e.g. 75 * 3.25 = GBP 243.75.
+			// If the minimum is meant to apply to the whole blind instead, this should be
+			// sum(parts) first, then max(total, 1). Do NOT change until confirmed with the
+			// client - it directly changes the price on every blackout blind order.
 			foreach ( $sqm_parts as $sqm ) {
 				if ( $sqm < 1 ) {
 					$this->sqm_value_blackout = $this->sqm_value_blackout + 1;

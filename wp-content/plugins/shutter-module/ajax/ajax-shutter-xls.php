@@ -537,7 +537,7 @@ if ($prodConfigs) {
 		$bpost_unghi = 0;
 		foreach ($bayangle as $property_ba) {
 			if (!empty($property_ba)) {
-				if (!empty($products[$property_ba]) && $products['bay-post-type'] == 'normal') {
+				if (!empty($products[$property_ba]) && in_array($products['bay-post-type'], ['normal', 'slim'])) {
 					if ($products[$property_ba] == 90 || $products[$property_ba] == 135) {
 						// to_decoment echo '----- Unghi egal cu 135 sau 90: ' . $products['property_ba1'] . ' ------';
 					} else {
@@ -1214,7 +1214,7 @@ if ($prodConfigs) {
 		$bpost_unghi = 0;
 		foreach ($bayangle as $property_ba) {
 			if (!empty($property_ba)) {
-				if (!empty($products[$property_ba]) && $products['bay-post-type'] == 'normal') {
+				if (!empty($products[$property_ba]) && in_array($products['bay-post-type'], ['normal', 'slim'])) {
 					if ($products[$property_ba] == 90 || $products[$property_ba] == 135) {
 						// // to_decoment echo '----- Unghi egal cu 135 sau 90: '.$property_ba.' ------';
 					} else {
@@ -1485,7 +1485,6 @@ if ($prodConfigs) {
 			$sum_total_dolar = 0;
 			$totaly_sqm = 0;
 			$new_total = 0;
-			$sum_tax = 0;
 
 			$country_code = WC()->countries->countries[$order->get_shipping_country()];
 			if ($country_code == 'United Kingdom (UK)' || $country_code == 'Ireland') {
@@ -1559,14 +1558,12 @@ if ($prodConfigs) {
 
 					## -- Make your checking and calculations -- ##
 					$new_total = $new_total + $total + $tax; // <== Fake calculation
-					$sum_tax = $sum_tax + floatval($tax);
 
 					$_product = wc_get_product($product_id);
 				}
 			}
 
 			if ($pos === false) {
-
 				$tax_shipping_total = 0;
 				foreach ($order->get_items('tax') as $item_id => $item_tax) {
 					// Tax shipping total
@@ -1577,32 +1574,6 @@ if ($prodConfigs) {
 				$order_status = $order_data['status'];
 				$total_price = $new_total + $order_data['shipping_total'] + $tax_shipping_total;
 				update_post_meta($order_id, '_order_total', $total_price);
-
-				// Seteaza cart_tax si total_tax pentru a include VAT pe sea freight
-				$order_fresh = wc_get_order($order_id);
-				if ($order_fresh) {
-					$order_fresh->set_cart_tax($sum_tax);
-					$order_fresh->set_total_tax($sum_tax + $tax_shipping_total);
-					$order_fresh->save();
-				}
-
-				// Log VAT + sea freight calculation
-				if (function_exists('my_custom_log')) {
-					$subtotal_no_tax = $new_total - $sum_tax;
-					my_custom_log(
-						'VAT Recalc [XLS]',
-						sprintf(
-							'Order #%d | Subtotal(+train): £%.2f | cart_tax: £%.2f | shipping_tax: £%.2f | total_tax: £%.2f | total: £%.2f | tax_rate: %s%%',
-							$order_id,
-							$subtotal_no_tax,
-							$sum_tax,
-							$tax_shipping_total,
-							$sum_tax + $tax_shipping_total,
-							$total_price,
-							$tax_rate
-						)
-					);
-				}
 
 				/*
 				 * UPDATE custom_orders table on each shop_order post update

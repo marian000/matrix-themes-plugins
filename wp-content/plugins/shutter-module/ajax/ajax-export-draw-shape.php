@@ -27,6 +27,9 @@ $image_upload = file_put_contents($upload_path . $hashed_filename, $decoded);
 if (!function_exists('wp_handle_sideload')) {
     require_once(ABSPATH . 'wp-admin/includes/file.php');
 }
+if (!function_exists('wp_generate_attachment_metadata')) {
+    require_once(ABSPATH . 'wp-admin/includes/image.php');
+}
 
 // Without that I'm getting a debug error!?
 if (!function_exists('wp_get_current_user')) {

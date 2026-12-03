@@ -675,7 +675,7 @@ function matrix_handle_product_insert(WP_REST_Request $request)
 			$bpost_unghi = 0;
 			foreach ($bayangle as $property_ba) {
 				if (!empty($property_ba)) {
-					if (!empty($products[$property_ba]) && $products['bay-post-type'] == 'normal') {
+					if (!empty($products[$property_ba]) && in_array($products['bay-post-type'], ['normal', 'slim'])) {
 						if ($products[$property_ba] == 90 || $products[$property_ba] == 135) {
 							// to_document echo '----- Unghi egal cu 135 sau 90: ' . $products['property_ba1'] . ' ------';
 						} else {
@@ -1369,7 +1369,7 @@ function matrix_handle_product_insert(WP_REST_Request $request)
 			$bpost_unghi = 0;
 			foreach ($bayangle as $property_ba) {
 				if (!empty($property_ba)) {
-					if (!empty($products[$property_ba]) && $products['bay-post-type'] == 'normal') {
+					if (!empty($products[$property_ba]) && in_array($products['bay-post-type'], ['normal', 'slim'])) {
 						if ($products[$property_ba] == 90 || $products[$property_ba] == 135) {
 							// // to_document echo '----- Unghi egal cu 135 sau 90: '.$property_ba.' ------';
 						} else {

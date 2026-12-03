@@ -289,6 +289,7 @@ $atributezzz = array(
 	461 => '41mm 1006M (beaded d mould)',
   462 => 'P4008R',
   463 => 'Warm White',
+	464 => 'Silk White',
 );
 
 
@@ -579,4 +580,5 @@ $attributes_csv = array(
 	461 => '41mm 1006M (beaded d mould)',
   462 => 'P4008R',
   463 => 'Warm White',
+	464 => 'Silk White',
 );

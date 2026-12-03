@@ -13,9 +13,7 @@ if ($addresses = $wpdb->get_var($wpdb->prepare("SELECT meta_value FROM {$wpdb->u
     $addresses = maybe_unserialize($addresses);
 }
 
-$addresses = $wpdb->get_results("SELECT meta_value FROM `wp_usermeta` WHERE user_id = $user_id AND meta_key = '_woocom_multisession'");
-
-$userialize_data = unserialize($addresses[0]->meta_value);
+$userialize_data = matrix_multicart_session($user_id);
 $session_key = $userialize_data['customer_id'];
 
 $session = $wpdb->get_results("SELECT session_value FROM `wp_woocommerce_sessions` WHERE `session_key` LIKE $session_key ");
@@ -1956,11 +1954,23 @@ $cart_item = $woocommerce->cart->get_cart();
 
                                                                                     if ($bay_post_type == 'normal') { ?>
                                                                     <option value="normal" selected>Normal</option>
+                                                                    <option value="slim">Slim</option>
                                                                     <option value="flexible">Flexible</option>
                                                                     <?php
                                                                                     } elseif ($bay_post_type == 'flexible') { ?>
                                                                     <option value="normal">Normal</option>
+                                                                    <option value="slim">Slim</option>
                                                                     <option value="flexible" selected>Flexible</option>
+                                                                    <?php
+                                                                                    } elseif ($bay_post_type == 'slim') { ?>
+                                                                    <option value="normal">Normal</option>
+                                                                    <option value="slim" selected>Slim</option>
+                                                                    <option value="flexible">Flexible</option>
+                                                                    <?php
+                                                                                    } else { ?>
+                                                                    <option value="normal">Normal</option>
+                                                                    <option value="slim">Slim</option>
+                                                                    <option value="flexible">Flexible</option>
                                                                     <?php
                                                                                     }
                                                                                     ?>

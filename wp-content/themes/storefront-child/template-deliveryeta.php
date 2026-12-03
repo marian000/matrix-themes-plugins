@@ -85,6 +85,7 @@ $container_id = (isset($_GET['container_id'])) ? $_GET['container_id'] : '';
 
             // if dealer if is not empty and current user have employe role and not dealer_employe add dealer orders
 
+            $users_orders = array();
             if (in_array('salesman', $user->roles, true) || in_array('subscriber', $user->roles, true) || (in_array('emplimited', $user->roles) && !in_array('dealer', $user->roles))) {
                 // echo 'dealer simplu';
                 $users_orders = array($dealer_id);
@@ -95,6 +96,9 @@ $container_id = (isset($_GET['container_id'])) ? $_GET['container_id'] : '';
 
                 if (!empty($deler_id)) {
                     $users_orders = get_user_meta($deler_id, 'employees', true);
+                    if (!is_array($users_orders)) {
+                        $users_orders = array();
+                    }
                     $users_orders[] = $deler_id;
                     $users_orders = array_reverse($users_orders);
                 }
@@ -102,6 +106,9 @@ $container_id = (isset($_GET['container_id'])) ? $_GET['container_id'] : '';
             if (in_array('dealer', $user->roles)) {
                 // echo 'dealer master';
                 $users_orders = get_user_meta($dealer_id, 'employees', true);
+                if (!is_array($users_orders)) {
+                    $users_orders = array();
+                }
                 $users_orders[] = $dealer_id;
                 $users_orders = array_reverse($users_orders);
             }
@@ -190,7 +197,9 @@ $container_id = (isset($_GET['container_id'])) ? $_GET['container_id'] : '';
                                         $repair_id = $order_id;
                                         $order_id = get_post_meta($order_id, 'order-id-original', true);
                                         $order = wc_get_order($order_id);
-                                        $order_data = $order->get_data();
+                                        if ($order) {
+                                            $order_data = $order->get_data();
+                                        }
                                     } elseif (get_post_type($order_id) === 'shop_order') {
                                         $repair_id = '';
                                         $order = wc_get_order($order_id);
@@ -259,7 +268,7 @@ $container_id = (isset($_GET['container_id'])) ? $_GET['container_id'] : '';
                                                         LF0<?php echo $order->get_order_number(); ?>
                                                     <?php } ?>
                                                 </td>
-                                                <td><?php echo get_post_meta($order->ID, 'cart_name', true); ?></td>
+                                                <td><?php echo get_post_meta($order->get_id(), 'cart_name', true); ?></td>
                                                 <td><span id="sqm"><?php
                                                         $sqm_total = 0;
                                                         $weight_final = 0;
@@ -301,13 +310,13 @@ $container_id = (isset($_GET['container_id'])) ? $_GET['container_id'] : '';
                                                 <td>
                                                     <?php
                                                     if (get_post_type($repair_id) == 'order_repair') {
-                                                        $cartons = $csv_orders_array_cartons_repair[$order_id];
-                                                        $panels = $csv_orders_array_panels_repair[$order_id];
-                                                        $frames = $csv_orders_array_frames_repair[$order_id];
+                                                        $cartons = isset($csv_orders_array_cartons_repair[$order_id]) ? $csv_orders_array_cartons_repair[$order_id] : '';
+                                                        $panels = isset($csv_orders_array_panels_repair[$order_id]) ? $csv_orders_array_panels_repair[$order_id] : '';
+                                                        $frames = isset($csv_orders_array_frames_repair[$order_id]) ? $csv_orders_array_frames_repair[$order_id] : '';
                                                     } else {
-                                                        $cartons = $csv_orders_array_cartons[$order_id];
-                                                        $panels = $csv_orders_array_panels[$order_id];
-                                                        $frames = $csv_orders_array_frames[$order_id];
+                                                        $cartons = isset($csv_orders_array_cartons[$order_id]) ? $csv_orders_array_cartons[$order_id] : '';
+                                                        $panels = isset($csv_orders_array_panels[$order_id]) ? $csv_orders_array_panels[$order_id] : '';
+                                                        $frames = isset($csv_orders_array_frames[$order_id]) ? $csv_orders_array_frames[$order_id] : '';
                                                     }
                                                     if (!empty($cartons)) {
                                                         $total_cartons = $total_cartons + $cartons;

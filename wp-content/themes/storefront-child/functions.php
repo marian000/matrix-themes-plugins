@@ -89,6 +89,9 @@ add_action('admin_enqueue_scripts', 'custom_matrix_scripts_admin');
 function custom_matrix_scripts_admin($hook)
 {
 	wp_enqueue_style('bootstrap5-style', 'https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/css/bootstrap.min.css');
+	// Bootstrap reboot loads after the WP admin CSS and overrides the WP base (body 16px / line-height 1.5 / #212529, bold 700).
+	// Restore the WordPress admin defaults right after Bootstrap.
+	wp_add_inline_style('bootstrap5-style', 'body.wp-admin { font-size: 13px; line-height: 1.4em; color: #3c434a; } body.wp-admin strong, body.wp-admin b { font-weight: 600; }');
 
 	wp_enqueue_script(
 	  'wptuts53021_script', //unique handle

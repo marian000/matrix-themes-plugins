@@ -373,8 +373,8 @@ function wpb_custom_toolbar_link($wp_admin_bar)
 
 	if (!current_user_can('administrator')) {
 
-		$screen = get_current_screen();
-		if ($screen->id == "dashboard") {
+		$screen = function_exists('get_current_screen') ? get_current_screen() : null;
+		if ($screen && $screen->id == "dashboard") {
 			// This is the admin Dashboard screen
 		} else {
 			$args = array(

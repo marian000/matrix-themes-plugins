@@ -31,6 +31,10 @@ $current_container_id = get_the_id();
 $container_orders = get_post_meta(get_the_id(), 'container_orders', true);
 $csv_orders_array = get_post_meta(get_the_id(), 'csv_orders_invoice_array', true);
 
+// container fara comenzi: meta lipseste si get_post_meta() intoarce '' (arsort pe string = fatal pe PHP 8)
+if (!is_array($container_orders)) {
+  $container_orders = array();
+}
 arsort($container_orders);
 $payment_order = 0;
 $payment_order_csv = 0;

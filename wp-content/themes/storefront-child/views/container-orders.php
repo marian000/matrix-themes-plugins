@@ -2,6 +2,10 @@
 <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/css/bootstrap.min.css">
 <?php
 $container_orders = get_post_meta(get_the_id(), 'container_orders', true);
+// container fara comenzi: meta lipseste si get_post_meta() intoarce '' (arsort pe string = fatal pe PHP 8)
+if (!is_array($container_orders)) {
+    $container_orders = array();
+}
 //print_r($container_orders);
 arsort($container_orders);
 //print_r($container_orders);
@@ -9,6 +13,13 @@ $csv_orders_array = get_post_meta(get_the_id(), 'csv_orders_array', true);
 $csv_orders_array_cartons = get_post_meta(get_the_id(), 'csv_orders_array_cartons', true);
 $csv_orders_array_repair = get_post_meta(get_the_id(), 'csv_orders_array_repair', true);
 $csv_orders_array_cartons_repair = get_post_meta(get_the_id(), 'csv_orders_array_cartons_repair', true);
+// CSV necitit sau CSV fara reparatii: meta e '' (foreach / array_key_exists pe string)
+if (!is_array($csv_orders_array)) {
+    $csv_orders_array = array();
+}
+if (!is_array($csv_orders_array_repair)) {
+    $csv_orders_array_repair = array();
+}
 
 $csv_orders_array_frames_repair = get_post_meta(get_the_id(), 'csv_orders_array_frames_repair', true);
 $csv_orders_array_panels_repair = get_post_meta(get_the_id(), 'csv_orders_array_panels_repair', true);
@@ -162,7 +173,7 @@ $csv_orders_array_panels_repair = get_post_meta(get_the_id(), 'csv_orders_array_
                                     }
                                     echo number_format($sqm_total, 2);
 
-                                    $diff_sqm = floatval($sqm_total) - floatval($csv_orders_array[$order->get_id()]);
+                                    $diff_sqm = floatval($sqm_total) - floatval(isset($csv_orders_array[$order->get_id()]) ? $csv_orders_array[$order->get_id()] : 0);
 
                                     $diff_class = '';
                                     if ($diff_sqm < 0) {
@@ -173,9 +184,9 @@ $csv_orders_array_panels_repair = get_post_meta(get_the_id(), 'csv_orders_array_
                                         $diff_class = 'neutral';
                                     } ?>
                                 </td>
-                                <td><?php echo $csv_orders_array[$order->get_id()]; ?></td>
+                                <td><?php echo isset($csv_orders_array[$order->get_id()]) ? $csv_orders_array[$order->get_id()] : ''; ?></td>
                                 <td>
-                                    <?php echo $csv_orders_array_cartons[$order->get_id()]; ?>
+                                    <?php echo isset($csv_orders_array_cartons[$order->get_id()]) ? $csv_orders_array_cartons[$order->get_id()] : ''; ?>
                                 </td>
                                 <td class="csv-diff-sum <?php echo $diff_class; ?>"><?php
                                     echo number_format($diff_sqm, 2);
@@ -230,6 +241,9 @@ $csv_orders_array_panels_repair = get_post_meta(get_the_id(), 'csv_orders_array_
 
                         $i = 0;
                         $atributes = get_post_meta(1, 'attributes_array', true);
+                        if (!$order) {
+                            continue;
+                        }
                         $items = $order->get_items();
 
                         $nr_code_prod = array();
@@ -402,6 +416,9 @@ $csv_orders_array_panels_repair = get_post_meta(get_the_id(), 'csv_orders_array_
 
                     $i = 0;
                     $atributes = get_post_meta(1, 'attributes_array', true);
+                    if (!$order) {
+                        continue;
+                    }
                     $items = $order->get_items();
 
                     $nr_code_prod = array();

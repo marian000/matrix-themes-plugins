@@ -183,6 +183,7 @@ get_header(); ?>
 					foreach ($articles as $article) {
 
 						$user = get_userdata($user_id);
+						$users_orders = array();
 						if (in_array('salesman', $user->roles) || in_array('subscriber', $user->roles) || in_array('emplimited', $user->roles) && !in_array('dealer', $user->roles)) {
 							// echo 'dealer simplu';
 							$users_orders = array($user_id);
@@ -196,6 +197,9 @@ get_header(); ?>
 							if (!empty($deler_id)) {
 								$users_orders = array();
 								$users_orders = get_user_meta($deler_id, 'employees', true);
+								if (!is_array($users_orders)) {
+									$users_orders = array();
+								}
 								$users_orders[] = $deler_id;
 								$users_orders = array_reverse($users_orders);
 							}
@@ -203,6 +207,9 @@ get_header(); ?>
 						if (in_array('dealer', $user->roles)) {
 							// echo 'dealer master';
 							$users_orders = get_user_meta($user_id, 'employees', true);
+							if (!is_array($users_orders)) {
+								$users_orders = array();
+							}
 							$users_orders[] = $user_id;
 							$users_orders = array_reverse($users_orders);
 						}
@@ -249,7 +256,10 @@ get_header(); ?>
 										//echo '<br>';
 
 										$property_total = get_post_meta($prod_id, 'property_total', true);
-										$total[$month] = $total[$month] + $property_total;
+										if (!isset($total[$month])) {
+											$total[$month] = 0;
+										}
+										$total[$month] += (float)$property_total;
 									}
 									?>
                 </td>
@@ -316,11 +326,15 @@ get_header(); ?>
 					$i = 0;
 					$user_id = get_current_user_id();
 					$users_employee = get_user_meta($user_id, 'employees', true);
+					if (!is_array($users_employee)) {
+						$users_employee = array();
+					}
 
 					$user = get_userdata($user_id);
 					// get user company_parent id from meta
 					$deler_id = get_user_meta($user_id, 'company_parent', true);
 
+					$users_orders = array();
 					if (!empty($users_employee)) {
 						$users_orders = $users_employee;
 						$users_orders[] = $user_id;
@@ -335,6 +349,9 @@ get_header(); ?>
 //					$users_orders[] = $deler_id;
 								$users_orders = array();
 								$users_orders = get_user_meta($deler_id, 'employees', true);
+								if (!is_array($users_orders)) {
+									$users_orders = array();
+								}
 								$users_orders[] = $deler_id;
 								$users_orders = array_reverse($users_orders);
 							}
@@ -353,10 +370,13 @@ get_header(); ?>
 					$i = 0;
 					if ($loop->have_posts()) {
 						while ($loop->have_posts()) : $loop->the_post();
-							$i++;
 							$order_id_scv = get_post_meta(get_the_ID(), 'order-id-scv', true);
 							$order_id = get_post_meta(get_the_ID(), 'order-id-original', true);
 							$order = wc_get_order($order_id);
+							if (!$order) {
+								continue;
+							}
+							$i++;
 							$order_data = $order->get_data();
 							$delivereis_start = get_post_meta(get_the_ID(), 'delivereis_start', true);
 							$order_status = get_post_meta(get_the_ID(), 'order_status', true);

@@ -182,6 +182,7 @@ get_header(); ?>
 					foreach ($articles as $article) {
 
 						$user = get_userdata($user_id);
+						$users_orders = array();
 						if (in_array('salesman', $user->roles) || in_array('subscriber', $user->roles) || in_array('emplimited', $user->roles) && !in_array('dealer', $user->roles)) {
 							// echo 'dealer simplu';
 							$users_orders = array($user_id);
@@ -195,6 +196,9 @@ get_header(); ?>
 							if (!empty($deler_id)) {
 								$users_orders = array();
 								$users_orders = get_user_meta($deler_id, 'employees', true);
+								if (!is_array($users_orders)) {
+									$users_orders = array();
+								}
 								$users_orders[] = $deler_id;
 								$users_orders = array_reverse($users_orders);
 							}
@@ -202,6 +206,9 @@ get_header(); ?>
 						if (in_array('dealer', $user->roles)) {
 							// echo 'dealer master';
 							$users_orders = get_user_meta($user_id, 'employees', true);
+							if (!is_array($users_orders)) {
+								$users_orders = array();
+							}
 							$users_orders[] = $user_id;
 							$users_orders = array_reverse($users_orders);
 						}
@@ -217,14 +224,14 @@ get_header(); ?>
 							$order_status = $order_data['status'];
 							$status_name = $order_statuses['wc-' . $order_status];
 							$culori_status = array('pending' => 'background-color:#ef8181; color: #fff', 'on-hold' => 'background-color:#f8dda7; color: #fff', 'processing' => 'background-color:#c6e1c6; color: #fff', 'completed' => 'background-color:#c8d7e1; color: #000', 'cancelled' => 'background-color:#e5e5e5; color: #000', 'refound' => 'background-color:#5BC0DE; color: #fff', 'inproduction' => 'background-color:#7878e2; color: #fff', 'transit' => 'background-color:#85bb65; color: #fff', 'waiting' => 'background-color:#3ba000; color: #fff', 'account-on-hold' => 'background-color:red; color: #fff', 'inrevision' => 'background-color:#8B4513; color: #fff', 'revised' => 'background-color:#8B4513; color: #fff');
-							$previous_status = get_post_meta($order->ID, 'previous_status', true);
+							$previous_status = get_post_meta($order->get_id(), 'previous_status', true);
 							?>
               <tr class=" ">
                 <td>
 									<?php echo $i; ?>.
                 </td>
                 <td>
-									<?php echo 'LF0' . $order->get_order_number() . ' - <i>' . get_post_meta($order->ID, 'cart_name', true) . '</i>'; ?>
+									<?php echo 'LF0' . $order->get_order_number() . ' - <i>' . get_post_meta($order->get_id(), 'cart_name', true) . '</i>'; ?>
                 </td>
                 <td>
 									<?php
@@ -236,7 +243,7 @@ get_header(); ?>
 									?>
                 </td>
                 <td>
-									<?php echo get_post_meta($order->ID, 'delivereis_start', true); ?>
+									<?php echo get_post_meta($order->get_id(), 'delivereis_start', true); ?>
                 </td>
                 <td>
 									<?php
@@ -251,6 +258,9 @@ get_header(); ?>
 										//echo '<br>';
 
 										$property_total = get_post_meta($prod_id, 'property_total', true);
+										if (!isset($total[$month])) {
+											$total[$month] = 0;
+										}
 										$total[$month] += (float)$property_total;
 									}
 									?>
@@ -286,7 +296,7 @@ get_header(); ?>
 									<?php echo $order_data['date_modified']->date('Y-m-d H:i:s'); ?>
                 </td>
                 <td>
-                  <a href="/view-order/?id=<?php echo $order->ID * 1498765 * 33 ?>"
+                  <a href="/view-order/?id=<?php echo $order->get_id() * 1498765 * 33 ?>"
                      class="btn btn-primary">View</a>
                 </td>
               </tr>
@@ -304,8 +314,12 @@ get_header(); ?>
 				} else {
 
 					$user = get_userdata($user_id);
+					$users_orders = array();
 					if (in_array('dealer', $user->roles)) {
 						$users_orders = get_user_meta($user_id, 'employees', true);
+						if (!is_array($users_orders)) {
+							$users_orders = array();
+						}
 					}
 					// if dealer if is not empty and current user have employe role and not dealer_employe add dealer orders
 					if (in_array('employe', $user->roles) || in_array('senior_salesman', $user->roles)) {
@@ -322,6 +336,7 @@ get_header(); ?>
 					if (in_array('salesman', $user->roles) || in_array('subscriber', $user->roles)) {
 						$users_orders = array($user_id);
 					}
+					$total = array();
 					foreach ($users_orders as $user_id) {
 						$args = array(
 							'customer_id' => $user_id,
@@ -346,14 +361,14 @@ get_header(); ?>
 							$order_status = $order_data['status'];
 							$status_name = $order_statuses['wc-' . $order_status];
 							$culori_status = array('pending' => 'background-color:#ef8181; color: #fff', 'on-hold' => 'background-color:#f8dda7; color: #fff', 'processing' => 'background-color:#c6e1c6; color: #fff', 'completed' => 'background-color:#c8d7e1; color: #000', 'cancelled' => 'background-color:#e5e5e5; color: #000', 'refound' => 'background-color:#5BC0DE; color: #fff', 'inproduction' => 'background-color:#7878e2; color: #fff', 'transit' => 'background-color:#85bb65; color: #fff', 'waiting' => 'background-color:#3ba000; color: #fff', 'account-on-hold' => 'background-color:red; color: #fff', 'inrevision' => 'background-color:#8B4513; color: #fff', 'revised' => 'background-color:#8B4513; color: #fff');
-							$previous_status = get_post_meta($order->ID, 'previous_status', true);
+							$previous_status = get_post_meta($order->get_id(), 'previous_status', true);
 							?>
               <tr class=" ">
                 <td>
 									<?php echo $i; ?>.
                 </td>
                 <td>
-									<?php echo 'LF0' . $order->get_order_number() . ' - <i>' . get_post_meta($order->ID, 'cart_name', true) . '</i>'; ?>
+									<?php echo 'LF0' . $order->get_order_number() . ' - <i>' . get_post_meta($order->get_id(), 'cart_name', true) . '</i>'; ?>
                 </td>
                 <td>
 									<?php
@@ -365,7 +380,7 @@ get_header(); ?>
 									?>
                 </td>
                 <td>
-									<?php echo get_post_meta($order->ID, 'delivereis_start', true); ?>
+									<?php echo get_post_meta($order->get_id(), 'delivereis_start', true); ?>
                 </td>
                 <td>
 									<?php
@@ -380,6 +395,9 @@ get_header(); ?>
 										//echo '<br>';
 
 										$property_total = get_post_meta($prod_id, 'property_total', true);
+										if (!isset($total[$month])) {
+											$total[$month] = 0;
+										}
 										$total[$month] += (float)$property_total;
 									}
 
@@ -416,7 +434,7 @@ get_header(); ?>
 									<?php echo $order_data['date_modified']->date('Y-m-d H:i:s'); ?>
                 </td>
                 <td>
-                  <a href="/view-order/?id=<?php echo $order->ID * 1498765 * 33 ?>"
+                  <a href="/view-order/?id=<?php echo $order->get_id() * 1498765 * 33 ?>"
                      class="btn btn-primary">View</a>
                 </td>
               </tr>

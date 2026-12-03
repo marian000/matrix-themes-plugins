@@ -29,6 +29,10 @@ $userIdContact = get_post_meta($post->ID, '_stgh_contact', true);
 
 $user_email = get_userdata($userIdContact) ? get_userdata($userIdContact)->user_email : '';
 
+if (!function_exists('submit_button')) {
+    require_once(ABSPATH . 'wp-admin/includes/template.php');
+}
+
 ?>
 <?php if (stgh_current_user_can('reply_ticket')) : ?>
 <?php if (stgh_ticket_is_opened()) : ?>

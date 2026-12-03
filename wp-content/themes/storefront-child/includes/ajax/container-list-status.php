@@ -1,77 +1,99 @@
 <?php
 
-$container_id = $_POST['containerId'];
-$info = $_POST;
-print_r($_POST);
+// Nonce from the "Container LF list Status" meta box
+if (!check_ajax_referer('container_insert_list_status', 'nonce', false)) {
+	wp_send_json_error(array('message' => 'Invalid or expired request. Reload the page and try again.'), 403);
+}
+
+$container_id = isset($_POST['containerId']) ? absint($_POST['containerId']) : 0;
+if (!$container_id || get_post_type($container_id) !== 'container' || !current_user_can('edit_post', $container_id)) {
+	wp_send_json_error(array('message' => 'You are not allowed to change this container.'), 403);
+}
 
 //$post_id = 'LF08500, LF08499';
 
 // Given variable
-$orders_ref = $_POST['list'];
-$new_status = $_POST['status'];
+$orders_ref = isset($_POST['list']) ? wp_unslash($_POST['list']) : '';
+$new_status = isset($_POST['status']) ? sanitize_key(wp_unslash($_POST['status'])) : '';
 
-// verify if is ',' or ', ' and split
-if (strpos($orders_ref, ',') !== false) {
-	$orders_ref = str_replace(', ', ',', $orders_ref);
+if ($new_status === '') {
+	wp_send_json_error(array('message' => 'No status selected.'), 400);
 }
 
-// Explode orders_ref and process each order
-$order_refs = explode(',', $orders_ref);
+// Split by commas, spaces (no-break space too), tabs and new lines
+$order_refs = preg_split('/[\s,]+/u', (string) $orders_ref, -1, PREG_SPLIT_NO_EMPTY);
+if ($order_refs === false) {
+	// invalid UTF-8: split without the u flag
+	$order_refs = preg_split('/[\s,]+/', (string) $orders_ref, -1, PREG_SPLIT_NO_EMPTY);
+}
 
-// Initialize an array to store order ids
+// order id => reference as typed
 $order_ids = array();
+// references with no matching order / repair
+$not_found = array();
+
+global $wpdb;
 
 foreach ($order_refs as $order_ref) {
+	$order_ref = trim($order_ref);
+
+	// A reference is LF / LFR + number (anything after the digits, e.g. "-Name", is ignored);
+	// every other word or number (customer names, house numbers, a lone '-') is skipped
+	if (preg_match('/^LF(R?)0*(\d+)/i', $order_ref, $ref_match)) {
+		$is_repair = ($ref_match[1] !== '');
+		$ref_number = $ref_match[2];
+	} else {
+		continue;
+	}
+
+	$order_id = 0;
+
 	// Check if the order reference starts with 'LFR'
-	if (substr($order_ref, 0, 3) === 'LFR') {
-		// Remove 'LFR' and leading zeros
-		$order_ref = ltrim(substr($order_ref, 3), '0');
-
-		// Set the meta key and meta value you want to search for
-		$meta_key = 'order-id-scv';
-		$meta_value = $order_ref;
-
-// Use get_posts() to search for posts with the specified meta_key and meta_value
+	if ($is_repair) {
+		// Use get_posts() to search for posts with the specified meta_key and meta_value
 		$args = array(
-			'post_type' => 'order_repair', // or use the specific post type you want to search for
+			'post_type' => 'order_repair',
 			'posts_per_page' => 1, // we just need one result
-			'meta_key' => $meta_key,
-			'meta_value' => $meta_value,
+			'meta_key' => 'order-id-scv',
+			'meta_value' => $ref_number,
 		);
 		$posts = get_posts($args);
-		$order_id = $posts[0]->ID;
+		if (!empty($posts)) {
+			$order_id = $posts[0]->ID;
+		}
 	} else {
-		// Remove 'LF' and leading zeros
-		$order_ref = ltrim(substr($order_ref, 2), '0');
-		$customer_order = strtok($order_ref, '- ');
-
 		// Get order_id by _order_number meta_key
-		global $wpdb;
-		$results = $wpdb->get_results("SELECT * FROM $wpdb->postmeta WHERE meta_key = '_order_number' AND meta_value = $customer_order ", ARRAY_A);
-		$order_id = $results[0]['post_id'];
+		$order_id = $wpdb->get_var($wpdb->prepare("SELECT post_id FROM $wpdb->postmeta WHERE meta_key = '_order_number' AND meta_value = %s LIMIT 1", $ref_number));
 	}
-	print_r($order_ref);
-
-	// Extract customer_order from order_ref
 
 	// Add order_id to the array
 	if (!empty($order_id)) {
-		$order_ids[] = $order_id;
+		$order_ids[$order_id] = $order_ref;
+	} else {
+		$not_found[] = $order_ref;
 	}
 }
 
-echo ' ++++ orders ids: ++++ ';
-print_r($order_ids);
+$updated = 0;
+// found, but not a WooCommerce order (e.g. LFR repairs): status not changed
+$not_updated = array();
 
 // Update orders by new status $new_status
-foreach ($order_ids as $post_id) {
+foreach ($order_ids as $post_id => $order_ref) {
 	// update each order id by new status $new_status
 	$order = wc_get_order( $post_id );
 
 	// Check if order with this ID exists
 	if( $order ) {
 			$order->update_status($new_status);
+			$updated++;
+	} else {
+		$not_updated[] = $order_ref;
 	}
 }
 
-wp_die();
+wp_send_json_success(array(
+	'updated' => $updated,
+	'not_found' => $not_found,
+	'not_updated' => $not_updated,
+));

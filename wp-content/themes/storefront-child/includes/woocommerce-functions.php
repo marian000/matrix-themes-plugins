@@ -589,9 +589,12 @@ add_filter('woocommerce_get_price_html', 'wpa83368_price_html', 100, 2);
 function wpa83368_price_html($price, $product)
 {
 	// get term to find if is component
-	$terms = get_the_terms($product->id, 'product_cat');
-	foreach ($terms as $term) {
-		$product_cat = $term->slug;
+	$product_cat = '';
+	$terms = get_the_terms($product->is_type('variation') ? $product->get_parent_id() : $product->get_id(), 'product_cat');
+	if (is_array($terms)) {
+		foreach ($terms as $term) {
+			$product_cat = $term->slug;
+		}
 	}
 
 	// return $product->price;

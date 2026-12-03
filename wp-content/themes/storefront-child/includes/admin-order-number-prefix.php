@@ -47,7 +47,13 @@ function lf_fix_order_heading_text($translated, $text, $domain) {
     if ($domain !== 'woocommerce') {
         return $translated;
     }
-    // Order edit page heading: "Order #24516 details" → "Order LF024516 details"
+    // Order edit page heading (WooCommerce 11.3.1, class-wc-meta-box-order-data.php):
+    // "Order #24516" → "Order LF024516"
+    if ($text === '%1$s #%2$s') {
+        return '%1$s LF0%2$s';
+    }
+    // Order edit page heading (WooCommerce mai vechi; 11.3.1 nu il mai foloseste):
+    // "Order #24516 details" → "Order LF024516 details"
     if ($text === '%1$s #%2$s details') {
         return '%1$s LF0%2$s details';
     }

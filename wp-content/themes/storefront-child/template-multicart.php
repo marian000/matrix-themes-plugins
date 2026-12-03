@@ -25,6 +25,7 @@ $user_roles = $user->roles;
 // Define reusable functions
 function get_user_orders_array($user_id, $user_roles)
 {
+	$users_orders = array();
 	$favorite = get_user_meta($user_id, 'favorite_user', true);
 
 	$user = get_userdata($user_id);
@@ -161,6 +162,15 @@ function render_order_buttons($user_roles, $user_id)
 
 function get_optimized_orders_data($users_orders, $current_page = 1, $orders_per_page = 250)
 {
+	// Fără useri nu facem query (customer_id gol nu filtrează nimic și ar întoarce comenzile tuturor)
+	if (empty($users_orders)) {
+		return (object) array(
+		  'orders' => array(),
+		  'total' => 0,
+		  'max_num_pages' => 0,
+		);
+	}
+
 	// Cache key pentru rezultate
 	$cache_key = 'optimized_orders_' . md5(serialize($users_orders)) . '_' . $current_page . '_' . $orders_per_page;
 	$cached_result = wp_cache_get($cache_key, 'orders_cache');
@@ -295,9 +305,11 @@ function render_optimized_orders_table($orders, $user_id, $view_price = true)
 	$j = 1;
 
 	foreach ($orders as $order) {
-		$order_data = $order->get_data();
 		$order_id = $order->get_id();
-		$order_status = $order_data['status'];
+		// 'edit' = valorile brute, la fel ca get_data(), fără să încărcăm liniile comenzii
+		$order_status = $order->get_status('edit');
+		$date_created = $order->get_date_created('edit');
+		$date_modified = $order->get_date_modified('edit');
 		$status_name = $order_statuses['wc-' . $order_status] ?? $order_status;
 
 		// Preluăm datele din cache-ul nostru
@@ -313,7 +325,7 @@ function render_optimized_orders_table($orders, $user_id, $view_price = true)
 		$html .= '<td>' . $j . '.</td>';
 		$html .= '<td>LF0' . $order->get_order_number() . ' - <i>' . esc_html($cart_name) . '</i></td>';
 		$html .= '<td>' . number_format(floatval($sqm), 2) . '</td>';
-		$html .= '<td>' . $order_data['date_created']->date('Y-m-d H:i:s') . '</td>';
+		$html .= '<td>' . ($date_created ? $date_created->date('Y-m-d H:i:s') : '') . '</td>';
 		$html .= '<td>' . esc_html($container_name) . '</td>';
 
 		// Delivery status
@@ -358,7 +370,7 @@ function render_optimized_orders_table($orders, $user_id, $view_price = true)
 		$html .= '<td><p class="statusOrder" style="' . $style . '; text-align:center;">Ordered - ' . $status_text . '</p></td>';
 
 		$html .= '<td>' . esc_html($order->get_billing_first_name() . ' ' . $order->get_billing_last_name()) . '</td>';
-		$html .= '<td>' . $order_data['date_modified']->date('Y-m-d H:i:s') . '</td>';
+		$html .= '<td>' . ($date_modified ? $date_modified->date('Y-m-d H:i:s') : '') . '</td>';
 		$html .= '<td><a href="/view-order/?id=' . ($order_id * 1498765 * 33) . '" class="btn btn-primary btn-sm">View</a></td>';
 		$html .= '</tr>';
 
@@ -375,131 +387,97 @@ function calculate_monthly_data_optimized($users_orders)
 		return array_fill(0, 12, 0);
 	}
 
-	$args = array(
-	  'customer_id' => $users_orders,
-	  'limit' => -1,
-	  'status' => array('wc-on-hold', 'wc-completed', 'wc-pending', 'wc-processing', 'wc-inproduction', 'wc-paid', 'wc-waiting', 'wc-revised', 'wc-inrevision'),
-	  'orderby' => 'date',
-	  'order' => 'DESC',
-	  'return' => 'objects'
-	);
-
-	$orders = wc_get_orders($args);
-
-	if (empty($orders)) {
-		return array_fill(0, 12, 0);
-	}
-
-	// Preluăm datele din custom_orders table - aceeași logică ca în template-multicart.php
 	global $wpdb;
 	$tablename = $wpdb->prefix . 'custom_orders';
 
-	$total = array();
-	$total2 = array();
-	$months_sum = array('01' => 0, '02' => 0, '03' => 0, '04' => 0, '05' => 0, '06' => 0, '07' => 0, '08' => 0, '09' => 0, '10' => 0, '11' => 0, '12' => 0);
-
-	// Inițializăm array-urile pentru ultimii ani
-	for ($i = 2019; $i <= date('Y'); $i++) {
-		foreach ($months_sum as $luna => $sum) {
-			$total[$i][$luna] = $sum;
-			$total2[$i][$luna] = $sum;
-		}
+	// Ultimele 12 luni (cea mai veche prima), construite ca înainte cu date()/mktime()
+	$months = array();
+	for ($i = 11; $i >= 0; $i--) {
+		$months[] = date('Y-m', mktime(0, 0, 0, date('m') - $i, 1, date('Y')));
 	}
+	$total = array_fill_keys($months, 0);
+	$date_from = $months[0] . '-01 00:00:00';
 
+	$customer_ids = array_unique(array_filter(array_map('intval', $users_orders)));
+	if (empty($customer_ids)) {
+		return array_fill(0, 12, 0);
+	}
+	$customer_ids_str = "'" . implode("','", $customer_ids) . "'";
 
+	// Doar statusurile înregistrate, ca WP_Query din wc_get_orders()
+	$statuses = array_intersect(
+	  array('wc-on-hold', 'wc-completed', 'wc-pending', 'wc-processing', 'wc-inproduction', 'wc-paid', 'wc-waiting', 'wc-revised', 'wc-inrevision'),
+	  get_post_stati()
+	);
+	$statuses_str = "'" . implode("','", $statuses) . "'";
 
-	// Construim array-ul cu order IDs pentru batch query
-	$order_ids = array();
-	foreach ($orders as $order) {
-		$order_ids[] = $order->get_id();
+	// Doar ID și data comenzilor din ultimele 12 luni, fără obiecte WooCommerce
+	$order_rows = $wpdb->get_results(
+	  "SELECT DISTINCT p.ID, p.post_date FROM {$wpdb->posts} p
+             INNER JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = '_customer_user'
+             WHERE p.post_type = 'shop_order'
+             AND p.post_status IN ({$statuses_str})
+             AND pm.meta_value IN ({$customer_ids_str})
+             AND p.post_date >= '{$date_from}'
+             ORDER BY p.post_date DESC",
+	  ARRAY_A
+	);
+
+	if (empty($order_rows)) {
+		return array_fill(0, 12, 0);
 	}
 
 	// Batch query pentru custom_orders - optimizat
 	$custom_orders_data = array();
-	if (!empty($order_ids)) {
-		$order_ids_str = implode(',', array_map('intval', $order_ids));
-		$custom_orders_results = $wpdb->get_results(
-		  "SELECT idOrder, sqm FROM {$tablename} WHERE idOrder IN ({$order_ids_str})",
-		  ARRAY_A
-		);
+	$order_ids = array();
+	foreach ($order_rows as $row) {
+		$order_ids[] = $row['ID'];
+	}
+	$order_ids_str = implode(',', array_map('intval', $order_ids));
+	$custom_orders_results = $wpdb->get_results(
+	  "SELECT idOrder, sqm FROM {$tablename} WHERE idOrder IN ({$order_ids_str})",
+	  ARRAY_A
+	);
 
-		foreach ($custom_orders_results as $row) {
-			$custom_orders_data[$row['idOrder']] = floatval($row['sqm']);
-		}
+	foreach ($custom_orders_results as $row) {
+		$custom_orders_data[$row['idOrder']] = floatval($row['sqm']);
 	}
 
-	foreach ($orders as $order) {
-		$items = $order->get_items();
-		$order_data = $order->get_data();
-		$order_status = $order_data['status'];
-		$order_id = $order->get_id();
+	foreach ($order_rows as $row) {
+		$order_id = intval($row['ID']);
+		// Luna din post_date (ora site-ului)
+		$month_key = substr($row['post_date'], 0, 7);
 
-		// Extragem data și luna din order - aceeași logică
-		$text = $order_data['date_created']->date('Y-m-d H:i:s');
-		preg_match('/-(.*?)-/', $text, $match);
-		preg_match('/(.*?)-/', $text, $match_year);
-		$month = $match[1];
-		$year = $match_year[1];
+		if (!isset($total[$month_key])) {
+			continue;
+		}
 
-		if ($order_status != 'cancelled') {
-			// Folosim datele din custom_orders table dacă sunt disponibile
-			if (isset($custom_orders_data[$order_id])) {
-				$property_total = $custom_orders_data[$order_id];
-				$total[$year][$month] = $total[$year][$month] + $property_total;
-				$total2[$year][$month] = $total2[$year][$month] + $property_total;
-			} else {
-				// Fallback la property_total din meta dacă nu există în custom_orders
-				foreach ($items as $item) {
-					$prod_id = $item->get_product_id();
-					$quantity = get_post_meta($prod_id, 'quantity', true);
-					$quantity = ($quantity == '') ? 1 : $quantity;
-					$property_total = get_post_meta($prod_id, 'property_total', true);
+		// Folosim datele din custom_orders table dacă sunt disponibile
+		if (isset($custom_orders_data[$order_id])) {
+			$total[$month_key] = $total[$month_key] + $custom_orders_data[$order_id];
+		} else {
+			// Fallback la property_total din meta dacă nu există în custom_orders
+			$order = wc_get_order($order_id);
+			if (!$order) {
+				continue;
+			}
+			foreach ($order->get_items() as $item) {
+				$prod_id = $item->get_product_id();
+				$quantity = get_post_meta($prod_id, 'quantity', true);
+				$quantity = ($quantity == '') ? 1 : $quantity;
+				$property_total = get_post_meta($prod_id, 'property_total', true);
 
-					if ($property_total) {
-						$total[$year][$month] = $total[$year][$month] + floatval($property_total) * floatval($quantity);
-						$total2[$year][$month] = $total2[$year][$month] + floatval($property_total) * floatval($quantity);
-					}
+				if ($property_total) {
+					$total[$month_key] = $total[$month_key] + floatval($property_total) * floatval($quantity);
 				}
 			}
 		}
 	}
 
-	// Folosim aceeași logică de organizare ca în template-multicart.php
-	$newlunian = array();
-	for ($i = 11; $i >= 0; $i--) {
-		$newlunian[] = date('Y-m', mktime(0, 0, 0, date('m') - $i, 1, date('Y')));
-	}
-
-	$new = array();
-	foreach ($newlunian as $k => $anluna) {
-		$pieces = explode("-", $anluna);
-		$an = $pieces[0]; // year
-		$luna = $pieces[1]; // month
-
-		$found = false;
-		foreach ($total as $key => $value) {
-			if ($key == $an) {
-				foreach ($total[$key] as $m => $t) {
-					if ($luna == $m) {
-						$new[$luna] = round($t, 0);
-						$found = true;
-						break;
-					}
-				}
-				if ($found) break;
-			}
-		}
-
-		if (!$found) {
-			$new[$luna] = 0;
-		}
-	}
-
-	// Convertim la array cu index-uri consecutive pentru ultimele 12 luni
+	// Array cu index-uri consecutive pentru ultimele 12 luni
 	$monthly_data = array();
-	for ($i = 11; $i >= 0; $i--) {
-		$target_month = date('m', mktime(0, 0, 0, date('m') - $i, 1, date('Y')));
-		$monthly_data[11 - $i] = isset($new[$target_month]) ? $new[$target_month] : 0;
+	foreach ($months as $month_key) {
+		$monthly_data[] = round($total[$month_key], 0);
 	}
 
 	return $monthly_data;
@@ -720,7 +698,6 @@ if (isset($monthly_data)) {
 <script>
     jQuery(document).ready(function () {
         var monthlyData = <?php echo json_encode($formatted_monthly_data); ?>;
-        console.log('monthlyData', monthlyData);
 
         // Generate month labels
         var categories = [];

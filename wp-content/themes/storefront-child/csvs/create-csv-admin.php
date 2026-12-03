@@ -20,6 +20,146 @@ include('simple_html_domv2.php');
 
 require_once WP_CONTENT_DIR . '/themes/storefront-child/csvs/mpdf/vendor/autoload.php';
 
+/**
+ * Removes the admin action column from the items table HTML sent to the PDF.
+ *
+ * The admin "Send Mail" button posts the HTML of #items-info, rendered by
+ * views/table/items.php with admin="true": the header ends with an empty <th>
+ * and every full-width row ends with an extra cell (the "Edit" link on product
+ * rows, empty on POS, other colour and totals rows). Section rows 2+ of an
+ * Individual Bay product have no such cell. For each table whose header ends
+ * with an empty <th>, that <th> and the trailing cell of every full-width row
+ * are removed, so all rows keep the same column count. A table is left as it
+ * is if a full-width row ends with a cell holding anything other than links
+ * or buttons, or if a row is wider than the header.
+ *
+ * @param string $html Items table HTML.
+ * @return string The HTML without the admin column, or the original HTML when nothing was removed.
+ */
+function matrix_pdf_strip_admin_column($html)
+{
+	if (trim($html) === '' || !class_exists('DOMDocument')) {
+		return $html;
+	}
+
+	// libxml truncates the output when a <script> contains "</"; mPDF ignores scripts anyway
+	$parse_html = preg_replace('#<script\b[^>]*>.*?</script\s*>#is', '', $html);
+	if ($parse_html === null) {
+		$parse_html = $html;
+	}
+
+	$doc = new DOMDocument();
+	$libxml_errors = libxml_use_internal_errors(true);
+	$loaded = $doc->loadHTML('<?xml encoding="UTF-8"><div id="matrix-pdf-items">' . $parse_html . '</div>', LIBXML_HTML_NOIMPLIED | LIBXML_HTML_NODEFDTD);
+	libxml_clear_errors();
+	libxml_use_internal_errors($libxml_errors);
+	if (!$loaded) {
+		return $html;
+	}
+
+	$xpath = new DOMXPath($doc);
+	$wrapper = $xpath->query('//div[@id="matrix-pdf-items"]')->item(0);
+	if (!$wrapper) {
+		return $html;
+	}
+
+	$removed = false;
+	foreach ($xpath->query('.//table', $wrapper) as $table) {
+		// Rows of this table only, not of a nested table
+		$rows = array();
+		foreach ($xpath->query('.//tr', $table) as $tr) {
+			$parent = $tr->parentNode;
+			while ($parent && $parent->nodeName !== 'table') {
+				$parent = $parent->parentNode;
+			}
+			if ($parent === $table) {
+				$rows[] = $tr;
+			}
+		}
+
+		$header = null;
+		$header_cells = array();
+		$header_span = 0;
+		$to_remove = array();
+		$valid = true;
+		foreach ($rows as $tr) {
+			$cells = array();
+			$span = 0;
+			foreach ($tr->childNodes as $cell) {
+				if ($cell->nodeType === XML_ELEMENT_NODE && ($cell->nodeName === 'td' || $cell->nodeName === 'th')) {
+					$cells[] = $cell;
+					$span += max(1, (int) $cell->getAttribute('colspan'));
+				}
+			}
+			if (empty($cells)) {
+				continue;
+			}
+
+			// The header is the first row with a <th>; its last cell must be an empty <th>
+			if ($header === null) {
+				$last = end($cells);
+				if ($last->nodeName !== 'th' || $cells[0]->nodeName !== 'th' || preg_replace('/[\s\x{00A0}]+/u', '', $last->textContent) !== '') {
+					$valid = false;
+					break;
+				}
+				$header = $tr;
+				$header_span = $span;
+				$to_remove[] = $last;
+				continue;
+			}
+
+			if ($span < $header_span) {
+				// Row without the admin cell (Individual Bay sections 2+)
+				continue;
+			}
+			if ($span > $header_span) {
+				$valid = false;
+				break;
+			}
+
+			$last = end($cells);
+			if ($last->nodeName !== 'td') {
+				$valid = false;
+				break;
+			}
+			// Action cell: nothing left once links and buttons are taken out
+			$check = $last->cloneNode(true);
+			foreach (array('a', 'button', 'buttton', 'br') as $tag) {
+				$nodes = array();
+				foreach ($check->getElementsByTagName($tag) as $node) {
+					$nodes[] = $node;
+				}
+				foreach ($nodes as $node) {
+					$node->parentNode->removeChild($node);
+				}
+			}
+			if (preg_replace('/[\s\x{00A0}]+/u', '', $check->textContent) !== '' || $check->getElementsByTagName('img')->length > 0) {
+				$valid = false;
+				break;
+			}
+			$to_remove[] = $last;
+		}
+
+		if (!$valid || $header === null) {
+			continue;
+		}
+		foreach ($to_remove as $cell) {
+			$cell->parentNode->removeChild($cell);
+		}
+		$removed = true;
+	}
+
+	if (!$removed) {
+		return $html;
+	}
+
+	$out = '';
+	foreach ($wrapper->childNodes as $child) {
+		$out .= $doc->saveHTML($child);
+	}
+	return $out;
+}
+
 $order_id = $_POST['id_ord_original'];
 
 // mail_send este citit dar NU blocheaza trimiterea — adminul poate retrimite oricand
@@ -55,6 +195,9 @@ if (!$html) {
 }
 
 $items_table = stripslashes($_POST['items_table']);
+
+// The admin table (admin="true") has an extra column with the "Edit" link; it must not reach the PDF
+$items_table = matrix_pdf_strip_admin_column($items_table);
 
 // Butonul "Send Mail" din admin trimite doar #items-info (tabelul de produse),
 // fara tabelul #info-user cu datele clientului pe care il trimit thankyou.php

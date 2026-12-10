@@ -34,7 +34,7 @@ $containers = get_posts($args);
             <select id="select-container" name="container">
                 <?php
                 foreach ($containers as $key => $container_id) { ?>
-                    <option value="<?php echo $container_id; ?>" <?php if ($_POST['container'] == $container_id) echo 'selected'; ?>><?php echo get_the_title($container_id); ?></option>
+                    <option value="<?php echo $container_id; ?>" <?php if (isset($_POST['container']) && (int) $_POST['container'] === (int) $container_id) echo 'selected'; ?>><?php echo get_the_title($container_id); ?></option>
                 <?php } ?>
             </select>
 
@@ -48,11 +48,14 @@ $containers = get_posts($args);
 
 
 if (isset($_POST['container'])) {
-    $container_id = $_POST['container'];
+    $container_id = absint($_POST['container']);
     echo '<h5>Selected Container: ' . get_the_title($container_id) . '</h5>';
 
     $container_orders = get_post_meta($container_id, 'container_orders', true);
-//print_r($container_orders);
+    // container fara comenzi: meta lipseste si get_post_meta() intoarce '' (arsort pe string = fatal pe PHP 8)
+    if (!is_array($container_orders)) {
+        $container_orders = array();
+    }
     arsort($container_orders);
 //print_r($container_orders);
     $csv_orders_array = get_post_meta($container_id, 'csv_orders_array', true);
@@ -104,14 +107,14 @@ if (isset($_POST['container'])) {
                 if (!empty($csv_orders_array) && !array_key_exists($order_id, $csv_orders_array)) {
                     $csv_matrix_orders[$order_id] = '0';
                 } else {
-                    $csv_matrix_orders[$order_id] = [$csv_orders_array[$order_id], get_post_type($order_id)];
+                    $csv_matrix_orders[$order_id] = [$csv_orders_array[$order_id] ?? '', get_post_type($order_id)];
                 }
 
                 // $csv_matrix_orders_invoice
                 if (!empty($csv_orders_array) && !array_key_exists($order_id, $csv_orders_array)) {
                     $csv_matrix_orders_invoice[$order_id] = '0';
                 } else {
-                    $csv_matrix_orders_invoice[$order_id] = [$csv_orders_array[$order_id], get_post_type($order_id)];
+                    $csv_matrix_orders_invoice[$order_id] = [$csv_orders_array[$order_id] ?? '', get_post_type($order_id)];
                 }
 
                 $full_payment = 0;
@@ -161,16 +164,21 @@ if (isset($_POST['container'])) {
         $lifetime_orders = array();
         $totals = array('nr_items' => 0, 'train_total' => 0, 'delivery_total' => 0, 'no_vat_total' => 0);
         $totals_lifetime = array('nr_items' => 0, 'train_total' => 0, 'delivery_total' => 0, 'no_vat_total' => 0);
-        $totals_repairs = array('nr_items' => 0, 'train_total' => 0, 'delivery_total' => 0, 'no_vat_total' => 0);
+        $totals_repairs = array('nr_items' => 0, 'train_total' => 0, 'delivery_total' => 0, 'no_vat_total' => 0, 'cost_total' => 0);
         foreach ($matrix_orders as $key => $order_id) {
             $company = get_post_meta($order_id, '_billing_company', true);
 
             $order = wc_get_order($order_id);
+            // comanda stearsa: nu are ce sa adune
+            if (!$order) {
+                continue;
+            }
             $count_items = $order->get_item_count();
             // $company = get_post_meta($order_id, '_billing_company', true);
-            $order_train = get_post_meta($order_id, order_train, true);
-            $shipping_order = $order->get_shipping_total();
-            $subtotal = $order->get_subtotal();
+            // meta goala = 0 (pe PHP 8 "int + ''" este fatal)
+            $order_train = floatval(get_post_meta($order_id, 'order_train', true));
+            $shipping_order = floatval($order->get_shipping_total());
+            $subtotal = floatval($order->get_subtotal());
 
             if ($company === 'Lifetime Shutters') {
                 $lifetime_orders[] = $order_id;
@@ -191,11 +199,15 @@ if (isset($_POST['container'])) {
 
             $order_original = get_post_meta($repair_id, 'order-id-original', true);
             $order = wc_get_order($order_original);
+            // repair a carui comanda originala nu mai exista
+            if (!$order) {
+                continue;
+            }
             $count_items = $order->get_item_count();
-            $order_train = get_post_meta($order_original, order_train, true);
-            $shipping_order = $order->get_shipping_total();
-            $subtotal = $order->get_subtotal();
-            $cost_repair = get_post_meta($repair_id, 'cost_repair', true);
+            $order_train = floatval(get_post_meta($order_original, 'order_train', true));
+            $shipping_order = floatval($order->get_shipping_total());
+            $subtotal = floatval($order->get_subtotal());
+            $cost_repair = floatval(get_post_meta($repair_id, 'cost_repair', true));
 
 
             $totals_repairs['nr_items'] += $count_items;
@@ -323,6 +335,13 @@ if (isset($_POST['container'])) {
     <?php
     $csv_LFRs_array = get_post_meta($container_id, 'csv_LFRs_array', true);
     $csv_LFs_array = get_post_meta($container_id, 'csv_LFs_array', true);
+    // factura CSV necitita inca: meta lipseste ('')
+    if (!is_array($csv_LFRs_array)) {
+        $csv_LFRs_array = array();
+    }
+    if (!is_array($csv_LFs_array)) {
+        $csv_LFs_array = array();
+    }
 
 
     $repair_matrix_orders = array();
@@ -356,17 +375,17 @@ if (isset($_POST['container'])) {
         $total_repairs = 0;
         foreach ($matrix_orders as $order_id => $items) {
             foreach ($items as $key => $price) {
-                $total_customers += $price;
+                $total_customers += floatval($price);
             }
         }
         foreach ($matrix_orders_lifetime as $order_id => $items) {
             foreach ($items as $key => $price) {
-                $total_lifetime += $price;
+                $total_lifetime += floatval($price);
             }
         }
         foreach ($csv_LFRs_array as $order_id => $items) {
             foreach ($items as $key => $price) {
-                $total_repairs += $price;
+                $total_repairs += floatval($price);
             }
         }
         ?>
@@ -418,9 +437,12 @@ if (isset($_POST['container'])) {
 function bodyTable($order_id)
 {
     $order = wc_get_order($order_id);
+    if (!$order) {
+        return;
+    }
     $count_items = $order->get_item_count();
     $company = get_post_meta($order_id, '_billing_company', true);
-    $order_train = get_post_meta($order_id, order_train, true);
+    $order_train = floatval(get_post_meta($order_id, 'order_train', true));
     $shipping_order = $order->get_shipping_total();
     $subtotal = $order->get_subtotal();
 

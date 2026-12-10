@@ -313,7 +313,8 @@ function styling_admin_order_list()
 	global $pagenow, $post;
 
 	if ($pagenow != 'edit.php') return; // Exit
-	if (get_post_type($post->ID) != 'shop_order') return; // Exit
+	// pe paginile de submeniu (ex. Container Info) nu exista $post
+	if (!$post || get_post_type($post->ID) != 'shop_order') return; // Exit
 
 	// HERE below set your custom status
 	$order_status = 'Pending Payment'; // <==== HERE

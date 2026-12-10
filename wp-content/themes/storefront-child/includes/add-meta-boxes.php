@@ -256,152 +256,112 @@ function average_transport_menu_container_meta_box($meta_id)
 
 function csv_oder_deliveries_render($meta_id)
 {
-	$title_field = get_post_meta($meta_id->ID, 'delivereis_start', true);
-	$csv_upload_path = get_post_meta($meta_id->ID, 'csv_upload_path', true);
-	$outline = '<label for="title_field" style="width:150px; display:inline-block;">' . esc_html__('Upload CSV Delivery Orders', 'text-domain') . '</label>';
-	if ($csv_upload_path != '') {
-		$outline .= '<input type="hidden" id="csv_upload_path" name="csv_upload_path" value="' . $csv_upload_path . '">';
-		$outline .= '<button id="CSVUpload" id-container="' . $meta_id->ID . '" class="btn btn-primary" >Read CSV</button>';
-		$outline .= '<button id="CSVReset" id-container="' . $meta_id->ID . '" class="btn btn-primary" >Reset CSV</button>';
-	} else {
-		$outline .= '<input type="file" name="CSVUpload">';
-	}
-	$outline .= '<script>
-                        jQuery(document).ready(function(){
-                            jQuery("#CSVUpload").on("click",function(e) {
-                                e.preventDefault();
-                                var csv_path = jQuery("#csv_upload_path").val();
-                                var container_id = jQuery("#CSVUpload").attr("id-container");
-                                
-                                jQuery.ajax({
-                                    url: "/wp-content/themes/storefront-child/ajax/csv-container-compare.php",
-                                    type: "POST",
-                                    data: { csv_path: csv_path, container_id: container_id },
-                                    beforeSend: function () {
-                                        jQuery("body .spinner-modal").show();
-                                    },
-                                    complete: function () {
-                                        jQuery("body .spinner-modal").hide();
-                                    },
-                                    success: function (result) {
-                                        console.log(result);
-                                    }
-                                })
-                                .done(function(data){
-                                    console.log(data);
-                                    // location.reload();
-                                });
-                            });
-                            
-                            jQuery("#CSVReset").on("click",function(e) {
-                                e.preventDefault();
-                                var container_id_reset = jQuery("#CSVReset").attr("id-container");
-                                
-                                jQuery.ajax({
-                                    url: "/wp-content/themes/storefront-child/ajax/csv-container-compare.php",
-                                    type: "POST",
-                                    data: {  container_id_reset: container_id_reset },
-                                    beforeSend: function () {
-                                        jQuery("body .spinner-modal").show();
-                                    },
-                                    complete: function () {
-                                        jQuery("body .spinner-modal").hide();
-                                    },
-                                    success: function (result) {
-                                        console.log(result);
-                                    }
-                                })
-                                .done(function(data){
-                                    console.log(data);
-                                    location.reload();
-                                });
-                            });
-
-                        });
-                    </script>';
-
-	echo $outline;
-	$csv_orders_array = get_post_meta($meta_id->ID, 'csv_orders_array', true);
-	//print_($csv_orders_array);
+	matrix_container_csv_box_render($meta_id->ID, array(
+		'label'       => esc_html__('Upload CSV Delivery Orders', 'text-domain'),
+		'meta_key'    => 'csv_upload_path',
+		'file_input'  => 'CSVUpload',
+		'read_id'     => 'CSVUpload',
+		'reset_id'    => 'CSVReset',
+		'message_id'  => 'csv-orders-message',
+		'endpoint'    => '/wp-content/themes/storefront-child/ajax/csv-container-compare.php',
+		'reload_read' => false,
+	));
 }
 
 
 function csv_invoice_deliveries_render($meta_id)
 {
-	$title_field = get_post_meta($meta_id->ID, 'delivereis_start', true);
-	$csv_upload_path_invoice = get_post_meta($meta_id->ID, 'csv_upload_path_invoice', true);
-	$outline = '<label for="title_field" style="width:150px; display:inline-block;">' . esc_html__('Upload CSV Delivery Invoice', 'text-domain') . '</label>';
-	if ($csv_upload_path_invoice != '') {
-		$outline .= '<input type="hidden" id="csv_upload_path_invoice" name="csv_upload_path_invoice" value="' . $csv_upload_path_invoice . '">';
-		$outline .= '<button id="CSVUploadInvoice" id-container="' . $meta_id->ID . '" class="btn btn-primary" >Read CSV</button>';
-		$outline .= '<button id="CSVResetInvoice" id-container="' . $meta_id->ID . '" class="btn btn-primary" >Reset CSV</button>';
-	} else {
-		$outline .= '<input type="file" name="CSVUploadInvoice">';
-	}
-	$outline .= '<script>
-                        jQuery(document).ready(function(){
-                            jQuery("#CSVUploadInvoice").on("click",function(e) {
-                                e.preventDefault();
-                                var csv_path = jQuery("#csv_upload_path_invoice").val();
-                                var container_id = jQuery("#CSVUploadInvoice").attr("id-container");
-                                
-                                jQuery.ajax({
-                                    url: "/wp-content/themes/storefront-child/ajax/csv-container-compare-invoice.php",
-                                    type: "POST",
-                                    data: { csv_path: csv_path, container_id: container_id },
-                                    beforeSend: function () {
-                                        jQuery("body .spinner-modal").show();
-                                    },
-                                    complete: function () {
-                                        jQuery("body .spinner-modal").hide();
-                                    },
-                                    success: function (result) {
-                                        console.log(result);
-                                    }
-                                })
-                                .done(function(data){
-                                    // alert(data);
-                                    console.log(data);
-                                     setTimeout(function () {
-                                        location.reload();
-                                    }, 500);
-                                });
-                            });
-                            
-                            jQuery("#CSVResetInvoice").on("click",function(e) {
-                                e.preventDefault();
-                                var container_id_reset = jQuery("#CSVResetInvoice").attr("id-container");
-                                
-                                jQuery.ajax({
-                                    url: "/wp-content/themes/storefront-child/ajax/csv-container-compare-invoice.php",
-                                    type: "POST",
-                                    data: {  container_id_reset: container_id_reset },
-                                    beforeSend: function () {
-                                        jQuery("body .spinner-modal").show();
-                                    },
-                                    complete: function () {
-                                        jQuery("body .spinner-modal").hide();
-                                    },
-                                    success: function (result) {
-                                        console.log(result);
-                                    }
-                                })
-                                .done(function(data){
-                                    console.log(data);
-                                    setTimeout(function () {
-                                        location.reload();
-                                    }, 500);
-                                });
-                            });
-
-                        });
-                    </script>';
-
-	echo $outline;
-	$csv_orders_array = get_post_meta($meta_id->ID, 'csv_orders_array', true);
-	//print_($csv_orders_array);
+	matrix_container_csv_box_render($meta_id->ID, array(
+		'label'       => esc_html__('Upload CSV Delivery Invoice', 'text-domain'),
+		'meta_key'    => 'csv_upload_path_invoice',
+		'file_input'  => 'CSVUploadInvoice',
+		'read_id'     => 'CSVUploadInvoice',
+		'reset_id'    => 'CSVResetInvoice',
+		'message_id'  => 'csv-invoice-message',
+		'endpoint'    => '/wp-content/themes/storefront-child/ajax/csv-container-compare-invoice.php',
+		'reload_read' => true,
+	));
 }
 
+/**
+ * Deliveries Orders CSV / Deliveries Invoice CSV meta box: file input until a CSV is uploaded,
+ * then Read CSV and Reset CSV buttons posting to the endpoint (nonce matrix_container_csv).
+ * The endpoint reads the file path from the container meta; a failed request is shown in the box.
+ *
+ * @param int   $container_id Container post ID.
+ * @param array $args         label, meta_key, file_input, read_id, reset_id, message_id, endpoint, reload_read.
+ */
+function matrix_container_csv_box_render($container_id, $args)
+{
+	$csv_path = get_post_meta($container_id, $args['meta_key'], true);
+
+	echo '<label style="width:150px; display:inline-block;">' . $args['label'] . '</label>';
+	if ($csv_path != '') {
+		echo '<p style="word-break:break-all;margin:4px 0;">' . esc_html(basename($csv_path)) . '</p>';
+		echo '<button id="' . esc_attr($args['read_id']) . '" class="btn btn-primary">Read CSV</button> ';
+		echo '<button id="' . esc_attr($args['reset_id']) . '" class="btn btn-primary">Reset CSV</button>';
+	} else {
+		echo '<input type="file" name="' . esc_attr($args['file_input']) . '" accept=".csv">';
+	}
+	echo '<div id="' . esc_attr($args['message_id']) . '" style="margin-top:6px;"></div>';
+	?>
+	<script>
+		jQuery(function ($) {
+			var cfg = <?php echo wp_json_encode(array(
+				'endpoint'    => $args['endpoint'],
+				'container'   => (int) $container_id,
+				'nonce'       => wp_create_nonce('matrix_container_csv'),
+				'read'        => '#' . $args['read_id'],
+				'reset'       => '#' . $args['reset_id'],
+				'message'     => '#' . $args['message_id'],
+				'reload_read' => (bool) $args['reload_read'],
+			)); ?>;
+
+			function showMessage(text, isError) {
+				$(cfg.message).text(text).css('color', isError ? '#b32d2e' : '#007017');
+			}
+
+			function send(data, reload) {
+				data.nonce = cfg.nonce;
+				showMessage('', false);
+				$.ajax({
+					url: cfg.endpoint,
+					type: 'POST',
+					data: data,
+					dataType: 'json',
+					beforeSend: function () { $('body .spinner-modal').show(); },
+					complete: function () { $('body .spinner-modal').hide(); }
+				}).done(function (res) {
+					var text = (res && res.data && res.data.message) ? res.data.message : '';
+					if (!res || !res.success) {
+						showMessage(text || 'The CSV could not be read.', true);
+						return;
+					}
+					showMessage(text, false);
+					if (reload) {
+						setTimeout(function () { location.reload(); }, 500);
+					}
+				}).fail(function (xhr) {
+					var res = xhr.responseJSON;
+					var text = (res && res.data && res.data.message) ? res.data.message : 'The CSV could not be read (HTTP ' + xhr.status + '). Check the file and try again.';
+					showMessage(text, true);
+					console.log(xhr.responseText);
+				});
+			}
+
+			$(cfg.read).on('click', function (e) {
+				e.preventDefault();
+				send({ container_id: cfg.container }, cfg.reload_read);
+			});
+
+			$(cfg.reset).on('click', function (e) {
+				e.preventDefault();
+				send({ container_id_reset: cfg.container }, true);
+			});
+		});
+	</script>
+	<?php
+}
 
 // inputs for change ref_order post
 function change_order_ref_menu_meta_box($meta_id)

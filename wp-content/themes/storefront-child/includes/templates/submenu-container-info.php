@@ -1,55 +1,79 @@
 <?php
+/**
+ * Containers > Containers Info.
+ *
+ *    1. In GBP din ordere:
+ *    - suma itemurilor comandate
+ *    - suma totală pe by train
+ *    - suma totala pe Delivery local
+ *    - suma totală pe container(fără tva)
+ *    - din sumele de mai sus se exclud orderele puse de Mike dar se afiseaza separat
+ *
+ *    2. In USD din CSV-ul factură (al 2-lea):
+ *    - suma itemurilor din factură, inclusiv LFR-uri, dar fără cele puse de Mike
+ *    - suma orderelor puse de Mike se afiseaza separat
+ *    - suma LFR-urilor se afiseaza separat
+ */
 
-echo '<div class="wrap"><div id="icon-tools" class="icon32"></div>';
-echo '<h2>My Custom Submenu Page Container</h2>';
+if (!function_exists('matrix_ci_stat')) {
+    /**
+     * One figure of a Containers Info card.
+     *
+     * @param string $label Label above the figure.
+     * @param string $value Formatted value.
+     * @param string $state '' | 'key' (main figure of the card) | 'unused' (column kept for reference, struck through).
+     */
+    function matrix_ci_stat($label, $value, $state = '')
+    {
+        echo '<div class="mx-ci-stat' . ($state ? ' is-' . esc_attr($state) : '') . '">';
+        echo '<div class="mx-ci-stat-label">' . esc_html($label);
+        if ($state === 'unused') {
+            echo ' <span class="mx-ci-tag">not used</span>';
+        }
+        echo '</div>';
+        echo '<div class="mx-ci-stat-value">' . esc_html($value) . '</div>';
+        echo '</div>';
+    }
 
+    /**
+     * Money with 2 decimals and thousands separator (output only, never used in arithmetic).
+     */
+    function matrix_ci_money($value, $symbol)
+    {
+        return $symbol . number_format((float) $value, 2);
+    }
+}
 
-//    1. In GBP din ordere:
-//    - suma itemurilor comandate
-//    - suma totală pe by train
-//    - suma totala pe Delivery local
-//    - suma totală pe container(fără tva)
-//    - din sumele de mai sus se exclud orderele puse de Mike dar se afiseaza separat
-//
-//    2. In USD din CSV-ul factură (al 2-lea):
-//    - suma itemurilor din factură, inclusiv LFR-uri, dar fără cele puse de Mike
-//    - suma orderelor puse de Mike se afiseaza separat
-//    - suma LFR-urilor se afiseaza separat
-
-
-$args = array(
+$containers = get_posts(array(
     'posts_per_page' => -1,
     'post_type' => 'container',
     'post_status' => 'any',
     'fields' => 'ids'
-);
+));
 
-$containers = get_posts($args);
-
+$selected_container = isset($_POST['container']) ? absint($_POST['container']) : 0;
 ?>
-    <form action="" method="POST" style="display:block;">
-        <div class="col-sm-4 col-lg-4 form-group">
-            <label for="select-luna">Select Container:</label>
-            <br>
+<div class="wrap mx-ci">
+    <div class="mx-ci-head">
+        <div>
+            <h1 class="mx-ci-title">Containers Info</h1>
+            <p class="mx-ci-subtitle">Order totals in GBP and China invoice totals in USD for one container.</p>
+        </div>
+        <form action="" method="POST" class="mx-ci-picker">
+            <label for="select-container">Container</label>
             <select id="select-container" name="container">
-                <?php
-                foreach ($containers as $key => $container_id) { ?>
-                    <option value="<?php echo $container_id; ?>" <?php if (isset($_POST['container']) && (int) $_POST['container'] === (int) $container_id) echo 'selected'; ?>><?php echo get_the_title($container_id); ?></option>
+                <?php foreach ($containers as $container_id) { ?>
+                    <option value="<?php echo (int) $container_id; ?>" <?php selected($selected_container, (int) $container_id); ?>><?php echo esc_html(get_the_title($container_id)); ?></option>
                 <?php } ?>
             </select>
-
-            <input type="submit"
-                   name="submit"
-                   value="Select"
-                   class="btn btn-info">
-        </div>
-    </form>
+            <button type="submit" name="submit" value="Select" class="mx-ci-button">Show totals</button>
+        </form>
+    </div>
+    <hr class="wp-header-end">
 <?php
 
-
 if (isset($_POST['container'])) {
-    $container_id = absint($_POST['container']);
-    echo '<h5>Selected Container: ' . get_the_title($container_id) . '</h5>';
+    $container_id = $selected_container;
 
     $container_orders = get_post_meta($container_id, 'container_orders', true);
     // container fara comenzi: meta lipseste si get_post_meta() intoarce '' (arsort pe string = fatal pe PHP 8)
@@ -57,282 +81,77 @@ if (isset($_POST['container'])) {
         $container_orders = array();
     }
     arsort($container_orders);
-//print_r($container_orders);
-    $csv_orders_array = get_post_meta($container_id, 'csv_orders_array', true);
     $csv_orders_invoice_array = get_post_meta($container_id, 'csv_orders_invoice_array', true);
 
-    $lifetime_orders_invoice = get_post_meta($container_id, 'lifetime_orders_invoice', true);
-    $customers_orders_invoice = get_post_meta($container_id, 'customers_orders_invoice', true);
-
-//    echo 'customers orders invoice: ';
-//    print_r($customers_orders_invoice);
-//    echo '<br>';
-//
-//    echo '$csv_orders_invoice_array: ';
-//    echo '<pre>';
-//    print_r($csv_orders_invoice_array);
-//    echo '</pre><br>';
-
-    $sum_dolar_conatainer = 0;
-    $sum_conatainer = 0;
-    $csv_matrix_orders = array();
-    $csv_matrix_orders_invoice = array();
+    // ------------------------------------------
+    // comenzile containerului: shop_order si order_repair
+    // ------------------------------------------
     $matrix_orders = array();
     $repair_orders = array();
-
-    if ($container_orders) {
-        foreach ($container_orders as $key => $order_id) {
-            if (get_post_type($order_id) == 'order_repair') {
-                $repair_orders[] = $order_id;
-
-                $order_original = get_post_meta($order_id, 'order-id-original', true);
-                $order = wc_get_order($order_original);
-                // $csv_matrix_orders
-                if (!empty($csv_orders_array) && !array_key_exists($order_original, $csv_orders_array)) {
-                    $csv_matrix_orders[$order_id] = [$order_original, get_post_type($order_id)];
-                } else {
-                    $csv_matrix_orders[$order_id] = [$order_original, get_post_type($order_id)];
-                }
-                // $csv_matrix_orders_invoice
-                if (!empty($csv_orders_array) && !array_key_exists($order_original, $csv_orders_array)) {
-                    $csv_matrix_orders_invoice[$order_id] = [$order_original, get_post_type($order_id)];
-                } else {
-                    $csv_matrix_orders_invoice[$order_id] = [$order_original, get_post_type($order_id)];
-                }
-            } elseif (get_post_type($order_id) == 'shop_order') {
-                $order = wc_get_order($order_id);
-                $matrix_orders[] = $order_id;
-
-                // $csv_matrix_orders
-                if (!empty($csv_orders_array) && !array_key_exists($order_id, $csv_orders_array)) {
-                    $csv_matrix_orders[$order_id] = '0';
-                } else {
-                    $csv_matrix_orders[$order_id] = [$csv_orders_array[$order_id] ?? '', get_post_type($order_id)];
-                }
-
-                // $csv_matrix_orders_invoice
-                if (!empty($csv_orders_array) && !array_key_exists($order_id, $csv_orders_array)) {
-                    $csv_matrix_orders_invoice[$order_id] = '0';
-                } else {
-                    $csv_matrix_orders_invoice[$order_id] = [$csv_orders_array[$order_id] ?? '', get_post_type($order_id)];
-                }
-
-                $full_payment = 0;
-                $user_id_customer = get_post_meta(get_the_id(), '_customer_user', true);
-                //echo 'USER ID '.$user_id;
-
-                $i = 0;
-                $atributes = get_post_meta(1, 'attributes_array', true);
-
-            }
+    foreach ($container_orders as $key => $order_id) {
+        if (get_post_type($order_id) == 'order_repair') {
+            $repair_orders[] = $order_id;
+        } elseif (get_post_type($order_id) == 'shop_order') {
+            $matrix_orders[] = $order_id;
         }
     }
 
+    // ------------------------------------------
+    // GBP din ordere
+    // ------------------------------------------
+    $lifetime_orders = array();
+    $totals = array('nr_items' => 0, 'train_total' => 0, 'delivery_total' => 0, 'no_vat_total' => 0);
+    $totals_lifetime = array('nr_items' => 0, 'train_total' => 0, 'delivery_total' => 0, 'no_vat_total' => 0);
+    $totals_repairs = array('nr_items' => 0, 'train_total' => 0, 'delivery_total' => 0, 'no_vat_total' => 0, 'cost_total' => 0);
+    foreach ($matrix_orders as $key => $order_id) {
+        $company = get_post_meta($order_id, '_billing_company', true);
 
-//    echo 'Matrix Orders container: ' . count($matrix_orders) . '<br>';
-//    print_r($matrix_orders);
-//    echo '<br>';
-//
-//
-//    echo 'Matrix Repair Orders container: ' . count($repair_matrix_orders) . '<br>';
-//    print_r($repair_matrix_orders);
-//    echo '<br>';
-
-
-//
-//    echo 'Matrix CSV Orders container: ' . count($csv_matrix_orders) . '<br>';
-//    print_r($csv_matrix_orders);
-//    echo '<br>';
-//    echo 'Matrix CSV container invoice: ' . count($csv_matrix_orders_invoice) . '<br>';
-//    print_r($csv_matrix_orders_invoice);
-//    echo '<br>';
-
-    ?>
-
-    <h4>Dealers Performance GBP</h4>
-    <table>
-        <thead>
-        <tr>
-            <th>Count Items</th>
-            <th>Sea/Train GBD</th>
-            <th>Local Delivery</th>
-            <th>Incasat No VAT</th>
-        </tr>
-        </thead>
-        <tbody>
-        <?php
-        $lifetime_orders = array();
-        $totals = array('nr_items' => 0, 'train_total' => 0, 'delivery_total' => 0, 'no_vat_total' => 0);
-        $totals_lifetime = array('nr_items' => 0, 'train_total' => 0, 'delivery_total' => 0, 'no_vat_total' => 0);
-        $totals_repairs = array('nr_items' => 0, 'train_total' => 0, 'delivery_total' => 0, 'no_vat_total' => 0, 'cost_total' => 0);
-        foreach ($matrix_orders as $key => $order_id) {
-            $company = get_post_meta($order_id, '_billing_company', true);
-
-            $order = wc_get_order($order_id);
-            // comanda stearsa: nu are ce sa adune
-            if (!$order) {
-                continue;
-            }
-            $count_items = $order->get_item_count();
-            // $company = get_post_meta($order_id, '_billing_company', true);
-            // meta goala = 0 (pe PHP 8 "int + ''" este fatal)
-            $order_train = floatval(get_post_meta($order_id, 'order_train', true));
-            $shipping_order = floatval($order->get_shipping_total());
-            $subtotal = floatval($order->get_subtotal());
-
-            if ($company === 'Lifetime Shutters') {
-                $lifetime_orders[] = $order_id;
-
-                $totals_lifetime['nr_items'] += $count_items;
-                $totals_lifetime['train_total'] += $order_train;
-                $totals_lifetime['delivery_total'] += $shipping_order;
-                $totals_lifetime['no_vat_total'] += $subtotal;
-            } else {
-                $totals['nr_items'] += $count_items;
-                $totals['train_total'] += $order_train;
-                $totals['delivery_total'] += $shipping_order;
-                $totals['no_vat_total'] += $subtotal;
-            }
+        $order = wc_get_order($order_id);
+        // comanda stearsa: nu are ce sa adune
+        if (!$order) {
+            continue;
         }
-        foreach ($repair_orders as $key => $repair_id) {
+        $count_items = $order->get_item_count();
+        // meta goala = 0 (pe PHP 8 "int + ''" este fatal)
+        $order_train = floatval(get_post_meta($order_id, 'order_train', true));
+        $shipping_order = floatval($order->get_shipping_total());
+        $subtotal = floatval($order->get_subtotal());
 
+        if ($company === 'Lifetime Shutters') {
+            $lifetime_orders[] = $order_id;
 
-            $order_original = get_post_meta($repair_id, 'order-id-original', true);
-            $order = wc_get_order($order_original);
-            // repair a carui comanda originala nu mai exista
-            if (!$order) {
-                continue;
-            }
-            $count_items = $order->get_item_count();
-            $order_train = floatval(get_post_meta($order_original, 'order_train', true));
-            $shipping_order = floatval($order->get_shipping_total());
-            $subtotal = floatval($order->get_subtotal());
-            $cost_repair = floatval(get_post_meta($repair_id, 'cost_repair', true));
-
-
-            $totals_repairs['nr_items'] += $count_items;
-            $totals_repairs['train_total'] += $order_train;
-            $totals_repairs['delivery_total'] += $shipping_order;
-            $totals_repairs['cost_total'] += $cost_repair;
-
+            $totals_lifetime['nr_items'] += $count_items;
+            $totals_lifetime['train_total'] += $order_train;
+            $totals_lifetime['delivery_total'] += $shipping_order;
+            $totals_lifetime['no_vat_total'] += $subtotal;
+        } else {
+            $totals['nr_items'] += $count_items;
+            $totals['train_total'] += $order_train;
+            $totals['delivery_total'] += $shipping_order;
+            $totals['no_vat_total'] += $subtotal;
         }
-        ?>
-        </tbody>
-        <tfoot>
-        <?php
-        echo '<tr>';
-        echo '<td>' . $totals['nr_items'] . '</td>';
-        echo '<td>£' . number_format($totals['train_total'], 2) . '</td>';
-        echo '<td>£' . $totals['delivery_total'] . '</td>';
-        echo '<td>£' . $totals['no_vat_total'] . '</td>';
-        echo '</tr>';
-        ?>
-        </tfoot>
-    </table>
+    }
+    foreach ($repair_orders as $key => $repair_id) {
+        $order_original = get_post_meta($repair_id, 'order-id-original', true);
+        $order = wc_get_order($order_original);
+        // repair a carui comanda originala nu mai exista
+        if (!$order) {
+            continue;
+        }
+        $count_items = $order->get_item_count();
+        $order_train = floatval(get_post_meta($order_original, 'order_train', true));
+        $shipping_order = floatval($order->get_shipping_total());
+        $cost_repair = floatval(get_post_meta($repair_id, 'cost_repair', true));
 
+        $totals_repairs['nr_items'] += $count_items;
+        $totals_repairs['train_total'] += $order_train;
+        $totals_repairs['delivery_total'] += $shipping_order;
+        $totals_repairs['cost_total'] += $cost_repair;
+    }
 
-    <br>
-    <h4>Shutters Repair GBP</h4>
-    <table>
-        <thead>
-        <tr>
-            <th>Count Items</th>
-            <th style="text-decoration: line-through;">By train Orders</th>
-            <th style="text-decoration: line-through;">By Delivery Orders</th>
-            <th>LFR UK</th>
-        </tr>
-        </thead>
-        <tbody>
-        <?php
-        //        foreach ($lifetime_orders as $key => $order_id) {
-        //            bodyTable($order_id);
-        //        }
-        ?>
-        </tbody>
-        <tfoot>
-        <?php
-        echo '<tr>';
-        echo '<td>' . $totals_repairs['nr_items'] . '</td>';
-        echo '<td style="text-decoration: line-through;">£' . number_format($totals_repairs['train_total'], 2) . '</td>';
-        echo '<td style="text-decoration: line-through;">£' . $totals_repairs['delivery_total'] . '</td>';
-        echo '<td>£' . $totals_repairs['cost_total'] . '</td>';
-        echo '</tr>';
-        ?>
-        </tfoot>
-    </table>
-
-    <br>
-    <h4>Lifetime Shutters Performance GBP</h4>
-    <table>
-        <thead>
-        <tr>
-            <th>Count Items</th>
-            <th>Sea+train_LTS</th>
-            <th>Local Delivery LTS</th>
-            <th>Lifetime UK</th>
-        </tr>
-        </thead>
-        <tbody>
-        <?php
-        //        foreach ($lifetime_orders as $key => $order_id) {
-        //            bodyTable($order_id);
-        //        }
-        ?>
-        </tbody>
-        <tfoot>
-        <?php
-        echo '<tr>';
-        echo '<td>' . $totals_lifetime['nr_items'] . '</td>';
-        echo '<td>£' . number_format($totals_lifetime['train_total'], 2) . '</td>';
-        echo '<td>£' . $totals_lifetime['delivery_total'] . '</td>';
-        echo '<td>£' . $totals_lifetime['no_vat_total'] . '</td>';
-        echo '</tr>';
-        ?>
-        </tfoot>
-    </table>
-
-    <!---->
-    <!--    <br>-->
-    <!--    <h4>Customers orders</h4>-->
-    <!--    <table>-->
-    <!--        <thead>-->
-    <!--        <tr>-->
-    <!--            <th>Total Dolar</th>-->
-    <!--            <th>Invoice Dolar</th>-->
-    <!--        </tr>-->
-    <!--        </thead>-->
-    <!--        <tbody>-->
-    <!--        --><?php
-//        echo '<tr>';
-//        echo '<td>$' . $customers_orders_invoice['total_dolar'] . '</td>';
-//        echo '<td>$' . $customers_orders_invoice['csv_total_dolar'] . '</td>';
-//        echo '</tr>';
-//        ?>
-    <!--        </tbody>-->
-    <!--    </table>-->
-    <!---->
-    <!---->
-    <!--    <br>-->
-    <!--    <h4>Lifetime Shutters</h4>-->
-    <!--    <table>-->
-    <!--        <thead>-->
-    <!--        <tr>-->
-    <!--            <th>Total Dolar</th>-->
-    <!--            <th>Invoice Dolar</th>-->
-    <!--        </tr>-->
-    <!--        </thead>-->
-    <!--        <tbody>-->
-    <!--        --><?php
-//        echo '<tr>';
-//        echo '<td>$' . $lifetime_orders_invoice['total_dolar'] . '</td>';
-//        echo '<td>$' . $lifetime_orders_invoice['csv_total_dolar'] . '</td>';
-//        echo '</tr>';
-//        ?>
-    <!--        </tbody>-->
-    <!--    </table>-->
-
-
-    <?php
+    // ------------------------------------------
+    // USD din CSV-ul factura
+    // ------------------------------------------
     $csv_LFRs_array = get_post_meta($container_id, 'csv_LFRs_array', true);
     $csv_LFs_array = get_post_meta($container_id, 'csv_LFs_array', true);
     // factura CSV necitita inca: meta lipseste ('')
@@ -343,116 +162,394 @@ if (isset($_POST['container'])) {
         $csv_LFs_array = array();
     }
 
-
-    $repair_matrix_orders = array();
-    $matrix_orders = array();
-    $matrix_orders_lifetime = array();
+    $csv_customer_orders = array();
+    $csv_lifetime_orders = array();
     foreach ($csv_LFs_array as $order_id => $items) {
         if (get_post_type($order_id) == 'shop_order') {
             $company = get_post_meta($order_id, '_billing_company', true);
             if ($company === 'Lifetime Shutters') {
-                $matrix_orders_lifetime[$order_id] = $items;
+                $csv_lifetime_orders[$order_id] = $items;
             } else {
-                $matrix_orders[$order_id] = $items;
+                $csv_customer_orders[$order_id] = $items;
             }
         }
     }
 
+    $total_customers = 0;
+    $total_lifetime = 0;
+    $total_repairs = 0;
+    foreach ($csv_customer_orders as $order_id => $items) {
+        foreach ($items as $key => $price) {
+            $total_customers += floatval($price);
+        }
+    }
+    foreach ($csv_lifetime_orders as $order_id => $items) {
+        foreach ($items as $key => $price) {
+            $total_lifetime += floatval($price);
+        }
+    }
+    foreach ($csv_LFRs_array as $order_id => $items) {
+        foreach ($items as $key => $price) {
+            $total_repairs += floatval($price);
+        }
+    }
+
+    $invoice_read = !empty($csv_orders_invoice_array);
     ?>
-    <h4>China Invoice USD</h4>
-    <table>
-        <thead>
-        <tr>
-            <th>Valoare USD</th>
-            <th>Lifetime CH</th>
-            <th>LFR China</th>
-        </tr>
-        </thead>
-        <tbody>
-        <?php
-        $total_customers = 0;
-        $total_lifetime = 0;
-        $total_repairs = 0;
-        foreach ($matrix_orders as $order_id => $items) {
-            foreach ($items as $key => $price) {
-                $total_customers += floatval($price);
-            }
-        }
-        foreach ($matrix_orders_lifetime as $order_id => $items) {
-            foreach ($items as $key => $price) {
-                $total_lifetime += floatval($price);
-            }
-        }
-        foreach ($csv_LFRs_array as $order_id => $items) {
-            foreach ($items as $key => $price) {
-                $total_repairs += floatval($price);
-            }
-        }
-        ?>
-        </tbody>
-        <tfoot>
-        <?php
-        echo '<tr>';
-        echo '<td>$' . number_format($total_customers, 2) . '</td>';
-        echo '<td>$' . number_format($total_lifetime, 2) . '</td>';
-        echo '<td>$' . number_format($total_repairs, 2) . '</td>';
-        echo '</tr>';
-        ?>
-        </tfoot>
-    </table>
+    <div class="mx-ci-summary">
+        <div class="mx-ci-summary-name"><?php echo esc_html(get_the_title($container_id)); ?></div>
+        <div class="mx-ci-chips">
+            <span class="mx-ci-chip"><strong><?php echo count($matrix_orders); ?></strong> orders</span>
+            <span class="mx-ci-chip"><strong><?php echo count($repair_orders); ?></strong> repairs</span>
+            <?php if ($invoice_read) { ?>
+                <span class="mx-ci-chip is-ok">Invoice CSV read</span>
+            <?php } else { ?>
+                <span class="mx-ci-chip is-warn">Invoice CSV not read</span>
+            <?php } ?>
+        </div>
+    </div>
 
+    <div class="mx-ci-grid">
+        <section class="mx-ci-card">
+            <header class="mx-ci-card-head">
+                <h2>Dealers Performance</h2>
+                <span class="mx-ci-currency">GBP</span>
+            </header>
+            <div class="mx-ci-stats">
+                <?php
+                matrix_ci_stat('Count Items', number_format($totals['nr_items']));
+                matrix_ci_stat('Sea/Train GBP', matrix_ci_money($totals['train_total'], '£'));
+                matrix_ci_stat('Local Delivery', matrix_ci_money($totals['delivery_total'], '£'));
+                matrix_ci_stat('Incasat No VAT', matrix_ci_money($totals['no_vat_total'], '£'), 'key');
+                ?>
+            </div>
+        </section>
 
-    <style>
-        table {
-            font-family: arial, sans-serif;
-            border-collapse: collapse;
-            width: 90%;
-        }
+        <section class="mx-ci-card">
+            <header class="mx-ci-card-head">
+                <h2>Shutters Repair</h2>
+                <span class="mx-ci-currency">GBP</span>
+            </header>
+            <div class="mx-ci-stats">
+                <?php
+                matrix_ci_stat('Count Items', number_format($totals_repairs['nr_items']));
+                matrix_ci_stat('By train Orders', matrix_ci_money($totals_repairs['train_total'], '£'), 'unused');
+                matrix_ci_stat('By Delivery Orders', matrix_ci_money($totals_repairs['delivery_total'], '£'), 'unused');
+                matrix_ci_stat('LFR UK', matrix_ci_money($totals_repairs['cost_total'], '£'), 'key');
+                ?>
+            </div>
+        </section>
 
-        td, th {
-            border: 1px solid #dddddd;
-            text-align: left;
-            padding: 8px;
-        }
+        <section class="mx-ci-card">
+            <header class="mx-ci-card-head">
+                <h2>Lifetime Shutters Performance</h2>
+                <span class="mx-ci-currency">GBP</span>
+            </header>
+            <div class="mx-ci-stats">
+                <?php
+                matrix_ci_stat('Count Items', number_format($totals_lifetime['nr_items']));
+                matrix_ci_stat('Sea+train_LTS', matrix_ci_money($totals_lifetime['train_total'], '£'));
+                matrix_ci_stat('Local Delivery LTS', matrix_ci_money($totals_lifetime['delivery_total'], '£'));
+                matrix_ci_stat('Lifetime UK', matrix_ci_money($totals_lifetime['no_vat_total'], '£'), 'key');
+                ?>
+            </div>
+        </section>
 
-        tr:nth-child(even) {
-            background-color: #dddddd;
-        }
-
-        /*.wrap {*/
-        /*    max-width: 80%;*/
-        /*}*/
-    </style>
+        <section class="mx-ci-card is-usd">
+            <header class="mx-ci-card-head">
+                <h2>China Invoice</h2>
+                <span class="mx-ci-currency">USD</span>
+            </header>
+            <?php if ($invoice_read) { ?>
+                <div class="mx-ci-stats is-3">
+                    <?php
+                    matrix_ci_stat('Valoare USD', matrix_ci_money($total_customers, '$'), 'key');
+                    matrix_ci_stat('Lifetime CH', matrix_ci_money($total_lifetime, '$'));
+                    matrix_ci_stat('LFR China', matrix_ci_money($total_repairs, '$'));
+                    ?>
+                </div>
+            <?php } else { ?>
+                <p class="mx-ci-empty">No invoice CSV read for this container yet. Upload it in the container's "Deliveries Invoice CSV" box and press Read CSV.</p>
+            <?php } ?>
+        </section>
+    </div>
     <?php
-
-//    echo '<br><pre>';
-//    print_r(get_post_meta($matrix_orders[0]));
-//    echo '</pre><br>';
-
-    echo '</div>';
-
-
+} else {
+    ?>
+    <p class="mx-ci-empty is-page">Select a container to see its totals.</p>
+    <?php
 }
+?>
+</div>
 
-function bodyTable($order_id)
-{
-    $order = wc_get_order($order_id);
-    if (!$order) {
-        return;
+<style>
+    .mx-ci {
+        --mx-border: #dcdcde;
+        --mx-text: #1d2327;
+        --mx-muted: #646970;
+        --mx-faint: #a7aaad;
+        --mx-accent: #2271b1;
+        --mx-usd: #00704a;
+        max-width: 1440px;
+        color: var(--mx-text);
     }
-    $count_items = $order->get_item_count();
-    $company = get_post_meta($order_id, '_billing_company', true);
-    $order_train = floatval(get_post_meta($order_id, 'order_train', true));
-    $shipping_order = $order->get_shipping_total();
-    $subtotal = $order->get_subtotal();
 
-    echo '<tr>';
-    echo '<td>' . $order_id . '</td>';
-    echo '<td>' . $company . '</td>';
-    echo '<td>' . $count_items . '</td>';
-    echo '<td>' . number_format($order_train, 2) . '</td>';
-    echo '<td>' . $shipping_order . '</td>';
-    echo '<td>£' . $subtotal . '</td>';
-    echo '<td>' . get_post_type($order_id) . '</td>';
-    echo '</tr>';
-}
+    .mx-ci-head {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: flex-end;
+        justify-content: space-between;
+        gap: 16px;
+        margin: 8px 0 20px;
+    }
+
+    .mx-ci .mx-ci-title {
+        font-size: 23px;
+        font-weight: 600;
+        line-height: 1.3;
+        margin: 0;
+        padding: 0;
+    }
+
+    .mx-ci-subtitle {
+        margin: 4px 0 0;
+        color: var(--mx-muted);
+        font-size: 13px;
+    }
+
+    .mx-ci-picker {
+        display: flex;
+        align-items: center;
+        gap: 8px;
+        background: #fff;
+        border: 1px solid var(--mx-border);
+        border-radius: 8px;
+        padding: 8px 8px 8px 14px;
+    }
+
+    .mx-ci-picker label {
+        font-size: 12px;
+        font-weight: 600;
+        color: var(--mx-muted);
+        text-transform: uppercase;
+        letter-spacing: .04em;
+    }
+
+    .mx-ci-picker select {
+        min-width: 200px;
+        min-height: 34px;
+        border-radius: 6px;
+        border-color: var(--mx-border);
+    }
+
+    .mx-ci-button {
+        min-height: 34px;
+        padding: 0 16px;
+        border: 0;
+        border-radius: 6px;
+        background: var(--mx-accent);
+        color: #fff;
+        font-weight: 600;
+        cursor: pointer;
+    }
+
+    .mx-ci-button:hover,
+    .mx-ci-button:focus {
+        background: #135e96;
+    }
+
+    .mx-ci-summary {
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 12px 20px;
+        margin-bottom: 16px;
+    }
+
+    .mx-ci-summary-name {
+        font-size: 18px;
+        font-weight: 600;
+    }
+
+    .mx-ci-chips {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 8px;
+    }
+
+    .mx-ci-chip {
+        display: inline-flex;
+        align-items: center;
+        gap: 4px;
+        padding: 3px 10px;
+        border-radius: 999px;
+        background: #f0f0f1;
+        color: var(--mx-muted);
+        font-size: 12px;
+    }
+
+    .mx-ci-chip strong {
+        color: var(--mx-text);
+    }
+
+    .mx-ci-chip.is-ok {
+        background: #edfaef;
+        color: #00650f;
+    }
+
+    .mx-ci-chip.is-warn {
+        background: #fcf9e8;
+        color: #8a6100;
+    }
+
+    /* un card pe rand; doua carduri alaturate doar pe ecrane late, ca fiecare cifra sa aiba ~150px */
+    .mx-ci-grid {
+        display: grid;
+        grid-template-columns: 1fr;
+        gap: 20px;
+    }
+
+    @media (min-width: 1680px) {
+        .mx-ci-grid {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+    }
+
+    .mx-ci-card {
+        background: #fff;
+        border: 1px solid var(--mx-border);
+        border-radius: 10px;
+        box-shadow: 0 1px 2px rgba(0, 0, 0, .04);
+        overflow: hidden;
+    }
+
+    .mx-ci-card-head {
+        display: flex;
+        align-items: center;
+        justify-content: space-between;
+        gap: 12px;
+        padding: 14px 20px;
+        border-bottom: 1px solid #f0f0f1;
+    }
+
+    .mx-ci .mx-ci-card-head h2 {
+        margin: 0;
+        padding: 0;
+        font-size: 15px;
+        font-weight: 600;
+        color: var(--mx-text);
+    }
+
+    .mx-ci-currency {
+        padding: 2px 8px;
+        border-radius: 4px;
+        background: #f0f6fc;
+        color: var(--mx-accent);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: .05em;
+    }
+
+    .mx-ci-card.is-usd .mx-ci-currency {
+        background: #edfaef;
+        color: var(--mx-usd);
+    }
+
+    .mx-ci-stats {
+        display: grid;
+        grid-template-columns: repeat(4, minmax(0, 1fr));
+    }
+
+    .mx-ci-stats.is-3 {
+        grid-template-columns: repeat(3, minmax(0, 1fr));
+    }
+
+    /* coloana: eticheta sus, cifra jos, ca cifrele dintr-un card sa stea pe aceeasi linie si cand o eticheta are 2 randuri */
+    .mx-ci-stat {
+        display: flex;
+        flex-direction: column;
+        padding: 16px 20px 18px;
+        border-left: 1px solid #f0f0f1;
+        min-width: 0;
+    }
+
+    .mx-ci-stat-value {
+        margin-top: auto;
+    }
+
+    .mx-ci-stat:first-child {
+        border-left: 0;
+    }
+
+    .mx-ci-stat-label {
+        font-size: 11px;
+        font-weight: 600;
+        color: var(--mx-muted);
+        text-transform: uppercase;
+        letter-spacing: .04em;
+        margin-bottom: 6px;
+    }
+
+    .mx-ci-stat-value {
+        font-size: 20px;
+        font-weight: 600;
+        line-height: 1.2;
+        font-variant-numeric: tabular-nums;
+        /* sumele nu se taie niciodata: daca nu incap, trec pe randul urmator */
+        overflow-wrap: anywhere;
+    }
+
+    .mx-ci-stat.is-key .mx-ci-stat-value {
+        color: var(--mx-accent);
+    }
+
+    .mx-ci-card.is-usd .mx-ci-stat.is-key .mx-ci-stat-value {
+        color: var(--mx-usd);
+    }
+
+    .mx-ci-stat.is-unused .mx-ci-stat-value {
+        color: var(--mx-faint);
+        text-decoration: line-through;
+        font-weight: 500;
+    }
+
+    .mx-ci-tag {
+        margin-left: 4px;
+        padding: 1px 5px;
+        border-radius: 3px;
+        background: #f0f0f1;
+        color: var(--mx-muted);
+        font-size: 9px;
+        letter-spacing: .03em;
+        white-space: nowrap;
+    }
+
+    .mx-ci-empty {
+        margin: 0;
+        padding: 18px 20px;
+        color: var(--mx-muted);
+    }
+
+    .mx-ci-empty.is-page {
+        padding: 32px;
+        background: #fff;
+        border: 1px dashed var(--mx-border);
+        border-radius: 10px;
+        text-align: center;
+    }
+
+    @media (max-width: 782px) {
+        .mx-ci-stats,
+        .mx-ci-stats.is-3 {
+            grid-template-columns: repeat(2, minmax(0, 1fr));
+        }
+
+        .mx-ci-stat:nth-child(odd) {
+            border-left: 0;
+        }
+
+        .mx-ci-stat:nth-child(n+3) {
+            border-top: 1px solid #f0f0f1;
+        }
+    }
+</style>

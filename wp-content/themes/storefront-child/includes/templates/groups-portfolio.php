@@ -30,180 +30,19 @@ function get_user_ids_by_billing_company($company_name)
 <!--<link rel="stylesheet"-->
 <!--      href="https://stackpath.bootstrapcdn.com/font-awesome/4.7.0/css/font-awesome.min.css">-->
 
-<style>
-    #container {
-        min-width: 310px;
-        max-width: 1024px;
-        height: 400px;
-        margin: 0 auto;
-    }
-
-    .grup-section-header {
-        display: flex;
-        align-items: baseline;
-        gap: 12px;
-        margin-bottom: 16px;
-        padding-bottom: 12px;
-        border-bottom: 2px solid #1A6DB2;
-    }
-
-    .grup-section-header h3 {
-        margin: 0;
-        font-size: 1.35rem;
-        font-weight: 700;
-        color: #212529;
-    }
-
-    .grup-section-subtitle {
-        font-size: 0.85rem;
-        color: #6c757d;
-    }
-
-    .grup-table-card {
-        background: #fff;
-        border: 1px solid rgba(26, 54, 126, 0.1);
-        border-radius: 8px;
-        box-shadow: 0 2px 8px rgba(0, 0, 0, 0.04);
-        overflow: hidden;
-        margin-bottom: 20px;
-    }
-
-    .grup-table-card table {
-        box-shadow: none;
-        border: none;
-        border-radius: 0;
-        margin: 0;
-    }
-
-    .grup-table thead th {
-        position: sticky;
-        top: 0;
-        background: #12447E;
-        color: #fff;
-        font-size: 0.8rem;
-        font-weight: 600;
-        white-space: nowrap;
-        text-transform: uppercase;
-        letter-spacing: 0.03em;
-        padding: 10px 12px;
-        border-color: rgba(255, 255, 255, 0.15);
-    }
-
-    .grup-table tbody td {
-        font-size: 0.85rem;
-        padding: 8px 12px;
-        color: #495057;
-        vertical-align: middle;
-    }
-
-    .grup-table tbody tr:hover td {
-        background-color: rgba(26, 109, 178, 0.05);
-    }
-
-    .grup-table-totals td {
-        background: #f0f4f8 !important;
-        font-weight: 700 !important;
-        color: #12447E !important;
-        font-size: 0.85rem;
-        border-top: 2px solid #1A6DB2;
-        padding: 10px 12px;
-    }
-
-    .grup-filter-card {
-        max-width: 100%;
-    }
-
-    .grup-table-card .dataTables_wrapper {
-        padding: 12px 16px 16px;
-        overflow: scroll;
-    }
-
-    .grup-table-card .dataTables_wrapper .dataTables_filter input {
-        border: 1px solid #dee2e6;
-        border-radius: 6px;
-        padding: 5px 10px;
-        font-size: 0.85rem;
-        outline: none;
-        transition: border-color 0.2s;
-    }
-
-    .grup-table-card .dataTables_wrapper .dataTables_filter input:focus {
-        border-color: #1A6DB2;
-        box-shadow: 0 0 0 2px rgba(26, 109, 178, 0.15);
-    }
-
-    .grup-table-card .dataTables_info {
-        font-size: 0.8rem;
-        color: #6c757d;
-        padding: 8px 0 0;
-    }
-
-    .dt-buttons {
-        margin-bottom: 10px;
-    }
-
-    .dt-buttons .dt-button,
-    .dt-buttons button,
-    .dt-buttons a {
-        background: #f8f9fa !important;
-        border: 1px solid #dee2e6 !important;
-        border-radius: 5px !important;
-        padding: 6px 16px !important;
-        font-size: 0.8rem !important;
-        font-weight: 500 !important;
-        color: #495057 !important;
-        cursor: pointer;
-        transition: all 0.2s;
-        margin-right: 4px;
-        display: inline-block;
-    }
-
-    .dt-buttons .dt-button:hover,
-    .dt-buttons button:hover,
-    .dt-buttons a:hover {
-        background: #1A6DB2 !important;
-        border-color: #1A6DB2 !important;
-        color: #fff !important;
-    }
-
-    .user-message {
-        border-left: 3px solid #1A6DB2;
-        background: #f8f9fa;
-        padding: 10px 14px;
-        margin-bottom: 8px;
-        border-radius: 0 6px 6px 0;
-        font-size: 0.85rem;
-        color: #495057;
-    }
-
-    .container {
-        max-width: 86vw;
-        padding: 100px 20px;
-    }
-
-    .table-responsive {
-        overflow-x: scroll;
-    }
-
-    .grup-row-empty td {
-        color: #adb5bd;
-    }
-
-    .grup-table td.text-end {
-        font-variant-numeric: tabular-nums;
-    }
-
-</style>
-
+<?php include __DIR__ . '/mx-report-styles.php'; ?>
 
 <div id="primary"
-    class="content-area container">
+    class="content-area wrap mx-gp">
     <main id="main"
         class="site-main"
         role="main">
 
-        <h2>Users Group</h2>
-
+        <div class="mx-gp-head">
+            <h1 class="mx-gp-title">Groups Portfolio</h1>
+            <p class="mx-gp-subtitle">SQM per dealer and material for a group and a date range, with each dealer's rates.</p>
+        </div>
+        <hr class="wp-header-end">
         <!-- Multi Cart Template -->
         <?php if (is_active_sidebar('multicart_widgett')) : ?>
             <div id="bmc-woocom-multisession-2"
@@ -230,14 +69,12 @@ function get_user_ids_by_billing_company($company_name)
 				 */
         ?>
 
-        <div class="grup-section-header">
-            <h3>Search Group Info</h3>
-            <span class="grup-section-subtitle">Filter by group and date range</span>
-        </div>
-
-        <div class="card grup-filter-card mb-4">
-            <div class="card-body">
-                <h6 class="card-title text-muted mb-3">Filter</h6>
+        <section class="mx-gp-card">
+            <header class="mx-gp-card-head">
+                <h2>Filters</h2>
+                <span>Group and date range</span>
+            </header>
+            <div class="mx-gp-card-body">
                 <?php
                 $month = date("m");
                 $currentYear = date("Y");
@@ -255,19 +92,33 @@ function get_user_ids_by_billing_company($company_name)
                 $posted_to_month   = isset($_POST['luna_to']) ? $_POST['luna_to'] : $month;
                 $posted_to_year    = isset($_POST['an_to']) ? $_POST['an_to'] : $currentYear;
                 ?>
+                <?php
+                // preset-urile rapide; cel care corespunde perioadei selectate apare activ
+                $presets = array(
+                    array('This Month', $month, $currentYear, $month, $currentYear),
+                    array('Q1 ' . $currentYear, '01', $currentYear, '03', $currentYear),
+                    array('Q2 ' . $currentYear, '04', $currentYear, '06', $currentYear),
+                    array('Q3 ' . $currentYear, '07', $currentYear, '09', $currentYear),
+                    array('Q4 ' . $currentYear, '10', $currentYear, '12', $currentYear),
+                    array('Full Year ' . $currentYear, '01', $currentYear, '12', $currentYear),
+                    array('Full Year ' . ($currentYear - 1), '01', $currentYear - 1, '12', $currentYear - 1),
+                );
+                $active_preset_found = false;
+                ?>
                 <form action="" method="POST">
                     <!-- Quick presets -->
-                    <div class="mb-3 d-flex flex-wrap gap-2">
-                        <button type="button" class="btn btn-outline-secondary btn-sm date-preset" data-fm="<?php echo $month; ?>" data-fy="<?php echo $currentYear; ?>" data-tm="<?php echo $month; ?>" data-ty="<?php echo $currentYear; ?>">This Month</button>
-                        <button type="button" class="btn btn-outline-secondary btn-sm date-preset" data-fm="01" data-fy="<?php echo $currentYear; ?>" data-tm="03" data-ty="<?php echo $currentYear; ?>">Q1 <?php echo $currentYear; ?></button>
-                        <button type="button" class="btn btn-outline-secondary btn-sm date-preset" data-fm="04" data-fy="<?php echo $currentYear; ?>" data-tm="06" data-ty="<?php echo $currentYear; ?>">Q2 <?php echo $currentYear; ?></button>
-                        <button type="button" class="btn btn-outline-secondary btn-sm date-preset" data-fm="07" data-fy="<?php echo $currentYear; ?>" data-tm="09" data-ty="<?php echo $currentYear; ?>">Q3 <?php echo $currentYear; ?></button>
-                        <button type="button" class="btn btn-outline-secondary btn-sm date-preset" data-fm="10" data-fy="<?php echo $currentYear; ?>" data-tm="12" data-ty="<?php echo $currentYear; ?>">Q4 <?php echo $currentYear; ?></button>
-                        <button type="button" class="btn btn-outline-secondary btn-sm date-preset" data-fm="01" data-fy="<?php echo $currentYear; ?>" data-tm="12" data-ty="<?php echo $currentYear; ?>">Full Year <?php echo $currentYear; ?></button>
-                        <button type="button" class="btn btn-outline-secondary btn-sm date-preset" data-fm="01" data-fy="<?php echo $currentYear - 1; ?>" data-tm="12" data-ty="<?php echo $currentYear - 1; ?>">Full Year <?php echo $currentYear - 1; ?></button>
+                    <div class="mx-gp-presets">
+                        <?php foreach ($presets as $preset) {
+                            $is_active = !$active_preset_found
+                                && (int) $posted_from_month === (int) $preset[1] && (int) $posted_from_year === (int) $preset[2]
+                                && (int) $posted_to_month === (int) $preset[3] && (int) $posted_to_year === (int) $preset[4];
+                            if ($is_active) {
+                                $active_preset_found = true;
+                            } ?>
+                            <button type="button" class="mx-gp-preset date-preset<?php echo $is_active ? ' is-active' : ''; ?>" data-fm="<?php echo esc_attr($preset[1]); ?>" data-fy="<?php echo esc_attr($preset[2]); ?>" data-tm="<?php echo esc_attr($preset[3]); ?>" data-ty="<?php echo esc_attr($preset[4]); ?>"><?php echo esc_html($preset[0]); ?></button>
+                        <?php } ?>
                     </div>
-
-                    <div class="row g-3 align-items-end">
+                    <div class="row g-3 align-items-end mx-gp-fields">
                         <!-- Group selector -->
                         <div class="col-sm-6 col-lg-3">
                             <label for="q_status_order_id_eq" class="form-label">Group</label>
@@ -288,7 +139,7 @@ function get_user_ids_by_billing_company($company_name)
                                 <option value="all_users" <?php echo ($effective_group_name === 'all_users') ? 'selected' : ''; ?>>All Dealers</option>
                                 <?php
                                 $groups_created = get_post_meta(1, 'groups_created', true);
-                                foreach ($groups_created as $key => $group_name) {
+                                foreach ((array) $groups_created as $key => $group_name) {
                                     $selected = ($effective_group_name === $group_name) ? 'selected' : '';
                                     echo '<option value="' . esc_attr($group_name) . '" ' . $selected . '>' . esc_html($group_name) . '</option>';
                                 } ?>
@@ -344,15 +195,15 @@ function get_user_ids_by_billing_company($company_name)
                         </div>
 
                         <div class="col-sm-3 col-lg-2">
-                            <input type="submit"
+                            <button type="submit"
                                 name="submit"
                                 value="Select"
-                                class="btn btn-primary w-100">
+                                class="mx-gp-button">Show portfolio</button>
                         </div>
                     </div>
                 </form>
             </div>
-        </div>
+        </section>
         <?php
 
         $user_id = get_current_user_id();
@@ -565,9 +416,7 @@ function get_user_ids_by_billing_company($company_name)
         }
 
         $months = array('01' => 'January', '02' => 'February', '03' => 'March', '04' => 'April', '05' => 'May', '06' => 'June', '07' => 'July', '08' => 'August', '09' => 'September', '10' => 'October', '11' => 'November', '12' => 'December');
-        ?>
 
-        <?php
         // Build range label
         if ($from_month === $to_month && $from_year === $to_year) {
             $range_label = esc_html($months[$from_month]) . ' ' . esc_html($from_year);
@@ -576,76 +425,159 @@ function get_user_ids_by_billing_company($company_name)
         } else {
             $range_label = esc_html($months[$from_month]) . ' ' . esc_html($from_year) . ' – ' . esc_html($months[$to_month]) . ' ' . esc_html($to_year);
         }
+
+        // ------------------------------------------
+        // totaluri (aceleasi sume ca inainte, calculate inaintea tabelului ca sa apara si in rezumat)
+        // ------------------------------------------
+        $total_sqm = 0;
+        $total_sqm_earth = 0;
+        $total_sqm_ecowood = 0;
+        $total_sqm_ecowoodPlus = 0;
+        $total_sqm_green = 0;
+        $total_sqm_biowood = 0;
+        $total_sqm_biowoodPlus = 0;
+        $total_sqm_basswoodPlus = 0;
+        $total_sqm_basswood = 0;
+        $total_awning_subtotal = 0;
+        $total_awning_items = 0;
+        $active_dealers = 0;
+        foreach ($group_companies as $company => $data) {
+            $total_sqm += $data['sqm'];
+            $total_sqm_earth += (float)($data['Earth'] ?? 0);
+            $total_sqm_ecowood += (float)($data['Ecowood'] ?? 0);
+            $total_sqm_ecowoodPlus += (float)($data['EcowoodPlus'] ?? 0);
+            $total_sqm_green += (float)($data['Green'] ?? 0);
+            $total_sqm_biowood += (float)($data['Biowood'] ?? 0);
+            $total_sqm_biowoodPlus += (float)($data['BiowoodPlus'] ?? 0);
+            $total_sqm_basswoodPlus += (float)($data['BasswoodPlus'] ?? 0);
+            $total_sqm_basswood += (float)($data['Basswood'] ?? 0);
+            $total_awning_subtotal += (float)($data['awning_subtotal'] ?? 0);
+            $total_awning_items += (float)($data['awning_items'] ?? 0);
+            // activ = a comandat in perioada (comenzile awning au sqm 0, de aceea si awning_items)
+            if ($data['sqm'] != 0 || !empty($data['awning_items'])) {
+                $active_dealers++;
+            }
+        }
+
+        // ordinea coloanelor din tabel: material => total SQM
+        $material_totals = array(
+            'Ecowood' => $total_sqm_ecowood,
+            'EcowoodPlus' => $total_sqm_ecowoodPlus,
+            'Biowood' => $total_sqm_biowood,
+            'BiowoodPlus' => $total_sqm_biowoodPlus,
+            'BasswoodPlus' => $total_sqm_basswoodPlus,
+            'Basswood' => $total_sqm_basswood,
+            'Earth' => $total_sqm_earth,
+            'Green' => $total_sqm_green,
+        );
+        $material_sqm_sum = array_sum($material_totals);
+        $material_mix = $material_totals;
+        arsort($material_mix);
+        $material_max = max(array_merge(array(0), array_values($material_mix)));
+
+        if (!function_exists('mx_gp_cell')) {
+            /**
+             * Numeric cell of the Groups Portfolio table: 2 decimals, right aligned, zero shown faint.
+             *
+             * @param mixed  $value Number (or a rate meta value, which may be text).
+             * @param string $class Extra classes.
+             */
+            function mx_gp_cell($value, $class = '')
+            {
+                if (is_numeric($value)) {
+                    $text = number_format((float) $value, 2);
+                    if ((float) $value == 0) {
+                        $class .= ' is-zero';
+                    }
+                } else {
+                    $text = (string) $value;
+                }
+                echo '<td class="mx-gp-num ' . esc_attr(trim($class)) . '">' . esc_html($text) . '</td>';
+            }
+        }
         ?>
-        <div class="grup-section-header">
-            <h3>Dealer Portfolio</h3>
-            <span class="grup-section-subtitle"><?php echo $range_label; ?></span>
+
+        <div class="mx-gp-summary">
+            <section class="mx-gp-card">
+                <header class="mx-gp-card-head">
+                    <h2>Dealer Portfolio</h2>
+                    <span><?php echo $range_label; ?></span>
+                </header>
+                <div class="mx-gp-kpis">
+                    <div class="mx-gp-kpi is-key">
+                        <div class="mx-gp-kpi-label">Total SQM</div>
+                        <div class="mx-gp-kpi-value"><?php echo esc_html(number_format($total_sqm, 2)); ?></div>
+                    </div>
+                    <div class="mx-gp-kpi">
+                        <div class="mx-gp-kpi-label">Active dealers</div>
+                        <div class="mx-gp-kpi-value"><?php echo (int) $active_dealers; ?> <small>of <?php echo count($group_companies); ?></small></div>
+                    </div>
+                    <div class="mx-gp-kpi">
+                        <div class="mx-gp-kpi-label">Orders</div>
+                        <div class="mx-gp-kpi-value"><?php echo esc_html(number_format(count($orders))); ?></div>
+                    </div>
+                    <div class="mx-gp-kpi">
+                        <div class="mx-gp-kpi-label">Awnings</div>
+                        <div class="mx-gp-kpi-value">£<?php echo esc_html(number_format($total_awning_subtotal, 2)); ?> <small><?php echo esc_html(number_format($total_awning_items)); ?> items</small></div>
+                    </div>
+                </div>
+            </section>
+
+            <section class="mx-gp-card">
+                <header class="mx-gp-card-head">
+                    <h2>SQM by material</h2>
+                    <span>Shutter items in the period</span>
+                </header>
+                <ul class="mx-gp-mix">
+                    <?php foreach ($material_mix as $material_name => $material_sqm) {
+                        $bar = $material_max > 0 ? round($material_sqm / $material_max * 100, 1) : 0;
+                        $share = $material_sqm_sum > 0 ? round($material_sqm / $material_sqm_sum * 100) : 0; ?>
+                        <li<?php echo $material_sqm == 0 ? ' class="is-zero"' : ''; ?>>
+                            <span><?php echo esc_html($material_name); ?></span>
+                            <span class="mx-gp-mix-bar"><span style="width: <?php echo esc_attr($bar); ?>%"></span></span>
+                            <span class="mx-gp-mix-value"><?php echo esc_html(number_format($material_sqm, 2)); ?></span>
+                            <span class="mx-gp-mix-share"><?php echo (int) $share; ?>%</span>
+                        </li>
+                    <?php } ?>
+                </ul>
+            </section>
         </div>
 
         <div id="grup-month" class="tab-pane">
-            <div class="grup-table-card">
-                <div class="table-responsive">
-                    <table id="grup-portfolio-table" class="table table-bordered table-striped table-hover grup-table">
-                        <!-- Tabelul de antet -->
+            <section class="mx-gp-card">
+                <header class="mx-gp-card-head">
+                    <h2>Dealers</h2>
+                    <span>Sorted by total SQM. Rate £ is the dealer's price per SQM (or the default price). Click a dealer for contact details and notes.</span>
+                </header>
+                <?php if (empty($group_companies)) { ?>
+                    <p class="mx-gp-empty">No orders for this selection in <?php echo $range_label; ?>.</p>
+                <?php } else { ?>
+                <div class="mx-gp-table-wrap">
+                    <table id="grup-portfolio-table" class="mx-gp-table">
                         <thead>
                             <tr>
-                                <th>Nr.</th>
-                                <th>User</th>
-                                <th>Total SQM</th>
-                                <th>Ecowood £</th>
-                                <th>Ecowood SQM</th>
-                                <th>EcowoodPlus £</th>
-                                <th>EcowoodPlus SQM</th>
-                                <th>Biowood £</th>
-                                <th>Biowood SQM</th>
-                                <th>BiowoodPlus £</th>
-                                <th>BiowoodPlus SQM</th>
-                                <th>BasswoodPlus £</th>
-                                <th>BasswoodPlus SQM</th>
-                                <th>Basswood £</th>
-                                <th>Basswood SQM</th>
-                                <th>Earth £</th>
-                                <th>Earth SQM</th>
-                                <th>Green £</th>
-                                <th>Green SQM</th>
-                                <th>Awnings £</th>
-                                <th>Awnings Items</th>
+                                <th rowspan="2" class="mx-gp-col-nr">Nr.</th>
+                                <th rowspan="2" class="mx-gp-col-dealer">Dealer</th>
+                                <th rowspan="2" class="mx-gp-num">Total SQM</th>
+                                <?php foreach (array_keys($material_totals) as $material_name) { ?>
+                                    <th colspan="2" class="mx-gp-group"><?php echo esc_html($material_name); ?></th>
+                                <?php } ?>
+                                <th colspan="2" class="mx-gp-group">Awnings</th>
+                            </tr>
+                            <tr>
+                                <?php foreach (array_keys($material_totals) as $material_name) { ?>
+                                    <th class="mx-gp-num mx-gp-start">Rate £</th>
+                                    <th class="mx-gp-num">SQM</th>
+                                <?php } ?>
+                                <th class="mx-gp-num mx-gp-start">£</th>
+                                <th class="mx-gp-num">Items</th>
                             </tr>
                         </thead>
 
-                        <!-- Corpul tabelului -->
                         <tbody>
                             <?php
-
-                            // Inițializăm variabilele pentru totaluri
                             $i = 1;
-                            $total_sqm = 0;
-                            $total_sqm_earth = 0;
-                            $total_sqm_ecowood = 0;
-                            $total_sqm_ecowoodPlus = 0;
-                            $total_sqm_green = 0;
-                            $total_sqm_biowood = 0;
-                            $total_sqm_biowoodPlus = 0;
-                            $total_sqm_basswoodPlus = 0;
-                            $total_sqm_basswood = 0;
-                            $total_awning_subtotal = 0;
-                            $total_awning_items = 0;
-
-                            // Parcurgem array-ul $companys_sqm (cheia este ID-ul userului)
                             foreach ($group_companies as $company => $data) {
-                                // Acumulăm totalul SQM pentru raport
-                                $total_sqm += $data['sqm'];
-                                $total_sqm_earth += (float)($data['Earth'] ?? 0);
-                                $total_sqm_ecowood += (float)($data['Ecowood'] ?? 0);
-                                $total_sqm_ecowoodPlus += (float)($data['EcowoodPlus'] ?? 0);
-                                $total_sqm_green += (float)($data['Green'] ?? 0);
-                                $total_sqm_biowood += (float)($data['Biowood'] ?? 0);
-                                $total_sqm_biowoodPlus += (float)($data['BiowoodPlus'] ?? 0);
-                                $total_sqm_basswoodPlus += (float)($data['BasswoodPlus'] ?? 0);
-                                $total_sqm_basswood += (float)($data['Basswood'] ?? 0);
-                                $total_awning_subtotal += (float)($data['awning_subtotal'] ?? 0);
-                                $total_awning_items += (float)($data['awning_items'] ?? 0);
-
                                 // Use stored user_id directly (no more get_user_ids_by_billing_company query)
                                 $user_id = isset($data['user_id']) ? $data['user_id'] : 0;
 
@@ -682,28 +614,33 @@ function get_user_ids_by_billing_company($company_name)
                                 if (empty($earth)) {
                                     $earth = $default_Earth;
                                 }
+                                $rates = array(
+                                    'Ecowood' => $ecowood,
+                                    'EcowoodPlus' => $ecowoodPlus,
+                                    'Biowood' => $biowood,
+                                    'BiowoodPlus' => $biowoodPlus,
+                                    'BasswoodPlus' => $basswoodPlus,
+                                    'Basswood' => $basswood,
+                                    'Earth' => $earth,
+                                    'Green' => $green,
+                                );
 
                                 // Preluăm telefonul și adresa de livrare a userului
                                 $phone_number = get_user_meta($user_id, 'billing_phone', true);
                                 $shipping_address = array(
                                     'first_name' => get_user_meta($user_id, 'shipping_first_name', true),
                                     'last_name' => get_user_meta($user_id, 'shipping_last_name', true),
-                                    'company' => get_user_meta($user_id, 'shipping_company', true),
-                                    'address_1' => get_user_meta($user_id, 'shipping_address_1', true),
-                                    'address_2' => get_user_meta($user_id, 'shipping_address_2', true),
-                                    'city' => get_user_meta($user_id, 'shipping_city', true),
-                                    'state' => get_user_meta($user_id, 'shipping_state', true),
                                     'postcode' => get_user_meta($user_id, 'shipping_postcode', true),
-                                    'country' => get_user_meta($user_id, 'shipping_country', true),
+                                    'address_1' => get_user_meta($user_id, 'shipping_address_1', true),
                                 );
                                 $user_obj = get_userdata($user_id);
                                 $user_email = $user_obj ? $user_obj->user_email : '';
                             ?>
-                                <tr<?php echo ($group_companies[$company]['sqm'] == 0) ? ' class="grup-row-empty"' : ''; ?>>
-                                    <td><?php echo $i; ?></td>
-                                    <td>
+                                <tr<?php echo ($data['sqm'] == 0) ? ' class="is-empty"' : ''; ?>>
+                                    <td class="mx-gp-col-nr"><?php echo $i; ?></td>
+                                    <td class="mx-gp-col-dealer">
                                         <!-- Butonul deschide un modal cu detaliile utilizatorului -->
-                                        <button type="button" class="btn btn-link p-0" data-bs-toggle="modal" data-bs-target="#exampleModal"
+                                        <button type="button" class="mx-gp-dealer" data-bs-toggle="modal" data-bs-target="#exampleModal"
                                             data-bs-name="<?php echo esc_attr((string)($company ?? '')); ?>"
                                             data-bs-phone="<?php echo esc_attr((string)($phone_number ?? '')); ?>"
                                             data-bs-postcode="<?php echo esc_attr((string)($shipping_address['postcode'] ?? '')); ?>"
@@ -715,71 +652,44 @@ function get_user_ids_by_billing_company($company_name)
                                             <?php echo esc_html($company); ?>
                                         </button>
                                     </td>
-                                    <td data-order="<?php echo $group_companies[$company]['sqm']; ?>"><?php echo number_format($group_companies[$company]['sqm'], 2); ?> SQM</td>
-                                    <td><?php echo esc_html($ecowood); ?></td>
-                                    <td><?php echo number_format((float)($group_companies[$company]['Ecowood'] ?? 0), 2); ?></td>
-                                    <td><?php echo esc_html($ecowoodPlus); ?></td>
-                                    <td><?php echo number_format((float)($group_companies[$company]['EcowoodPlus'] ?? 0), 2); ?></td>
-                                    <td><?php echo esc_html($biowood); ?></td>
-                                    <td><?php echo number_format((float)($group_companies[$company]['Biowood'] ?? 0), 2); ?></td>
-                                    <td><?php echo esc_html($biowoodPlus); ?></td>
-                                    <td><?php echo number_format((float)($group_companies[$company]['BiowoodPlus'] ?? 0), 2); ?></td>
-                                    <td><?php echo esc_html($basswoodPlus); ?></td>
-                                    <td><?php echo number_format((float)($group_companies[$company]['BasswoodPlus'] ?? 0), 2); ?></td>
-                                    <td><?php echo esc_html($basswood); ?></td>
-                                    <td><?php echo number_format((float)($group_companies[$company]['Basswood'] ?? 0), 2); ?></td>
-                                    <td><?php echo esc_html($earth); ?></td>
-                                    <td><?php echo number_format((float)($group_companies[$company]['Earth'] ?? 0), 2); ?></td>
-                                    <td><?php echo esc_html($green); ?></td>
-                                    <td><?php echo number_format((float)($group_companies[$company]['Green'] ?? 0), 2); ?></td>
-                                    <td><?php echo number_format((float)($group_companies[$company]['awning_subtotal'] ?? 0), 2); ?></td>
-                                    <td><?php echo number_format((float)($group_companies[$company]['awning_items'] ?? 0), 2); ?></td>
-                                    </tr>
-                                <?php
+                                    <td class="mx-gp-num mx-gp-total" data-order="<?php echo esc_attr($data['sqm']); ?>"><?php echo esc_html(number_format($data['sqm'], 2)); ?></td>
+                                    <?php foreach ($rates as $material_name => $rate) {
+                                        mx_gp_cell($rate, 'mx-gp-rate mx-gp-start');
+                                        mx_gp_cell((float)($data[$material_name] ?? 0));
+                                    }
+                                    mx_gp_cell((float)($data['awning_subtotal'] ?? 0), 'mx-gp-start');
+                                    $awning_items = (int)($data['awning_items'] ?? 0); ?>
+                                    <td class="mx-gp-num<?php echo $awning_items === 0 ? ' is-zero' : ''; ?>"><?php echo $awning_items; ?></td>
+                                </tr>
+                            <?php
                                 $i++;
                             }
-                                ?>
+                            ?>
                         </tbody>
 
-                        <!-- Tabelul de totaluri (footer) -->
                         <tfoot>
-                            <tr class="grup-table-totals">
-                                <td></td>
-                                <td>Totals</td>
-                                <td>Total SQM <?php echo number_format($total_sqm, 2); ?></td>
-                                <td></td>
-                                <td><?php echo number_format($total_sqm_ecowood, 2); ?></td>
-                                <td></td>
-                                <td><?php echo number_format($total_sqm_ecowoodPlus, 2); ?></td>
-                                <td></td>
-                                <td><?php echo number_format($total_sqm_biowood, 2); ?></td>
-                                <td></td>
-                                <td><?php echo number_format($total_sqm_biowoodPlus, 2); ?></td>
-                                <td></td>
-                                <td><?php echo number_format($total_sqm_basswoodPlus, 2); ?></td>
-                                <td></td>
-                                <td><?php echo number_format($total_sqm_basswood, 2); ?></td>
-                                <td></td>
-                                <td><?php echo number_format($total_sqm_earth, 2); ?></td>
-                                <td></td>
-                                <td><?php echo number_format($total_sqm_green, 2); ?></td>
-                                <td><?php echo number_format($total_awning_subtotal, 2); ?></td>
-                                <td><?php echo number_format($total_awning_items, 2); ?></td>
+                            <tr>
+                                <td class="mx-gp-col-nr"></td>
+                                <td class="mx-gp-col-dealer">Totals</td>
+                                <td class="mx-gp-num"><?php echo esc_html(number_format($total_sqm, 2)); ?></td>
+                                <?php foreach ($material_totals as $material_name => $material_sqm) { ?>
+                                    <td class="mx-gp-start"></td>
+                                    <td class="mx-gp-num"><?php echo esc_html(number_format($material_sqm, 2)); ?></td>
+                                <?php } ?>
+                                <td class="mx-gp-num mx-gp-start"><?php echo esc_html(number_format($total_awning_subtotal, 2)); ?></td>
+                                <td class="mx-gp-num"><?php echo esc_html(number_format($total_awning_items)); ?></td>
                             </tr>
                         </tfoot>
                     </table>
                 </div>
-            </div>
+                <?php } ?>
+            </section>
         </div>
-        <!-- *********************************************************************************************
-			End Total user sqm
-			*********************************************************************************************	-->
 
     </main>
     <!-- #main -->
 </div>
 <!-- #primary -->
-
 <?php
 $months_cart = array();
 for ($i = 11; $i >= 0; $i--) {
@@ -810,8 +720,8 @@ for ($i = 11; $i >= 0; $i--) {
             jQuery('#select-luna-to').val(btn.data('tm'));
             jQuery('#select-an-to').val(btn.data('ty'));
             // Highlight active preset
-            jQuery('.date-preset').removeClass('btn-primary').addClass('btn-outline-secondary');
-            btn.removeClass('btn-outline-secondary').addClass('btn-primary');
+            jQuery('.date-preset').removeClass('is-active');
+            btn.addClass('is-active');
         });
 
         // Initialize DataTable (guarded — DataTable may not be loaded in admin)

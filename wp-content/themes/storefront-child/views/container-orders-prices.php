@@ -187,8 +187,8 @@ if ($container_orders) {
           $property_sparelouvres = get_post_meta($product_id, 'property_sparelouvres', true);
           $property_ringpull = get_post_meta($product_id, 'property_ringpull', true);
           $property_locks = get_post_meta($product_id, 'property_locks', true);
-          $property_ringpull_volume = get_post_meta($product_id, 'property_ringpull_volume', true);
-          $property_locks_volume = get_post_meta($product_id, 'property_locks_volume', true);
+          $property_ringpull_volume = floatval(get_post_meta($product_id, 'property_ringpull_volume', true));
+          $property_locks_volume = floatval(get_post_meta($product_id, 'property_locks_volume', true));
 
           $property_nr_sections = get_post_meta($product_id, 'property_nr_sections', true);
           $sections_price = get_post_meta($product_id, 'sections_price', true);
@@ -288,7 +288,7 @@ if ($container_orders) {
                             <td>' . $property_depth . '</td>
                             <td>' . $item_quantity . '</td>
                             <td>m2</td>
-                            <td>' . round($property_total, 3) * $item_quantity . '</td>
+                            <td>' . round(floatval($property_total), 3) * $item_quantity . '</td>
                             <td>$' . dolarSum(str_replace(' ', '', $atributes[$property_material]) . '-dolar', $user_id) . '</td>';
 
             if (get_post_type($container_order) == 'order_repair') {
@@ -406,12 +406,12 @@ if ($container_orders) {
                 }
                 if (strlen($property_builtout) > 0 && !empty($property_builtout)) {
                   $frdepth = ($framesType[$property_frametype] ?? 0);
-                  $sum_build_frame = $frdepth + $property_frametype;
+                  $sum_build_frame = $frdepth + floatval($property_frametype);
                   if ($sum_build_frame < 100) {
                     if (!empty(get_user_meta($user_id, 'Buildout-dolar', true)) || (get_user_meta($user_id, 'Buildout-dolar', true) > 0)) {
-                      $sum = $sum + (get_user_meta($user_id, 'Buildout-dolar', true) * $basic) / 100;
+                      $sum = $sum + (floatval(get_user_meta($user_id, 'Buildout-dolar', true)) * $basic) / 100;
                     } else {
-                      $sum = $sum + (get_post_meta(1, 'Buildout-dolar', true) * $basic) / 100;
+                      $sum = $sum + (floatval(get_post_meta(1, 'Buildout-dolar', true)) * $basic) / 100;
                     }
                   } elseif ($sum_build_frame >= 100) {
                     get_post_meta($product_id, 'sum_build_frame', true);
@@ -422,10 +422,10 @@ if ($container_orders) {
                 if (($property_controltype == 403)) {
                   if (!empty(get_user_meta($user_id, 'Concealed_Rod-dolar', true)) || (get_user_meta($user_id, 'Concealed_Rod-dolar', true) > 0)) {
                     $result = get_user_meta($user_id, 'Concealed_Rod-dolar', true);
-                    $sum = $sum + ($result * $basic) / 100;
+                    $sum = $sum + (floatval($result) * $basic) / 100;
                   } else {
                     $result = get_post_meta(1, 'Concealed_Rod-dolar', true);
-                    $sum = $sum + $result * $property_total;
+                    $sum = $sum + floatval($result) * floatval($property_total);
                   }
 
                   $frames[] = 'Concealed_Rod';
@@ -538,12 +538,12 @@ if ($container_orders) {
                   $email_body .= '<td>0</td>';
                 } else {
                   $property_total = get_post_meta($product_id, 'property_total_section' . $sec, true);
-                  $email_body .= '<td>' . round($property_total, 3) * $item_quantity . '</td>';
+                  $email_body .= '<td>' . round(floatval($property_total), 3) * $item_quantity . '</td>';
                 }
                 $email_body .= '<td>$' . dolarSum(str_replace(' ', '', $atributes[$property_material]) . '-dolar', $user_id) . '</td>';
 
                 if (get_post_type($container_order) == 'order_repair') {
-                  if ($warranty[$prod] == 'No') {
+                  if (($warranty[$prod] ?? '') == 'No') {
                     $repair_price = round($dolar_price, 2) * $item_quantity;
                   } else {
                     $repair_price = 0;
@@ -666,12 +666,12 @@ if ($container_orders) {
               }
               if (strlen($property_builtout) > 0 && !empty($property_builtout)) {
                 $frdepth = ($framesType[$property_frametype] ?? 0);
-                $sum_build_frame = $frdepth + $property_frametype;
+                $sum_build_frame = $frdepth + floatval($property_frametype);
                 if ($sum_build_frame < 100) {
                   if (!empty(get_user_meta($user_id, 'Buildout-dolar', true)) || (get_user_meta($user_id, 'Buildout-dolar', true) > 0)) {
-                    $sum = $sum + (get_user_meta($user_id, 'Buildout-dolar', true) * $basic) / 100;
+                    $sum = $sum + (floatval(get_user_meta($user_id, 'Buildout-dolar', true)) * $basic) / 100;
                   } else {
-                    $sum = $sum + (get_post_meta(1, 'Buildout-dolar', true) * $basic) / 100;
+                    $sum = $sum + (floatval(get_post_meta(1, 'Buildout-dolar', true)) * $basic) / 100;
                   }
                 } elseif ($sum_build_frame >= 100) {
                   get_post_meta($product_id, 'sum_build_frame', true);
@@ -683,7 +683,7 @@ if ($container_orders) {
 
                 $sum = $sum + (floatval(get_post_meta(1, 'P4028X-dolar', true)) * $basic) / 100;
                 if (!empty(get_post_meta(1, 'blackoutblind-dolar', true)) || (floatval(get_post_meta(1, 'blackoutblind-dolar', true)) > 0)) {
-                  $sum = $sum + floatval(get_post_meta(1, 'blackoutblind-dolar', true)) * round($property_total, 2);
+                  $sum = $sum + floatval(get_post_meta(1, 'blackoutblind-dolar', true)) * round(floatval($property_total), 2);
                 }
 
                 if (!empty($property_tposttype)) {
@@ -702,10 +702,10 @@ if ($container_orders) {
 
                 if (!empty(get_user_meta($user_id, 'Concealed_Rod-dolar', true)) || (get_user_meta($user_id, 'Concealed_Rod-dolar', true) > 0)) {
                   $result = get_user_meta($user_id, 'Concealed_Rod-dolar', true);
-                  $sum = $sum + ($result * $basic) / 100;
+                  $sum = $sum + (floatval($result) * $basic) / 100;
                 } else {
                   $result = get_post_meta(1, 'Concealed_Rod-dolar', true);
-                  $sum = $sum + $result * $property_total;
+                  $sum = $sum + floatval($result) * floatval($property_total);
                 }
 
                 // echo 'SUM 6: '.$sum.'<br>';
@@ -907,12 +907,12 @@ if ($container_orders) {
               if (get_post_type($container_order) == 'order_repair') {
                 $email_body .= '<td>0</td>';
               } else {
-                $email_body .= '<td>' . round($property_total, 3) * $item_quantity . '</td>';
+                $email_body .= '<td>' . round(floatval($property_total), 3) * $item_quantity . '</td>';
               }
               $email_body .= '<td>$' . dolarSum(str_replace(' ', '', $atributes[$property_material]) . '-dolar', $user_id) . '</td>';
 
               if (get_post_type($container_order) == 'order_repair') {
-                if ($warranty[$prod] == 'No') {
+                if (($warranty[$prod] ?? '') == 'No') {
                   $repair_price = round($dolar_price, 2) * $item_quantity;
                 } else {
                   $repair_price = 0;
@@ -1118,8 +1118,8 @@ if ($container_orders) {
       $property_sparelouvres = get_post_meta($product_id, 'property_sparelouvres', true);
       $property_ringpull = get_post_meta($product_id, 'property_ringpull', true);
       $property_locks = get_post_meta($product_id, 'property_locks', true);
-      $property_ringpull_volume = get_post_meta($product_id, 'property_ringpull_volume', true);
-      $property_locks_volume = get_post_meta($product_id, 'property_locks_volume', true);
+      $property_ringpull_volume = floatval(get_post_meta($product_id, 'property_ringpull_volume', true));
+      $property_locks_volume = floatval(get_post_meta($product_id, 'property_locks_volume', true));
       $price = get_post_meta($product_id, '_price', true);
       $regular_price = get_post_meta($product_id, '_regular_price', true);
       $sale_price = get_post_meta($product_id, '_sale_price', true);
@@ -1218,7 +1218,7 @@ if ($container_orders) {
                             <td>' . $property_depth . '</td>
                             <td>' . $item_quantity . '</td>
                             <td>m2</td>
-                            <td>' . round($property_total, 3) * $item_quantity . '</td>
+                            <td>' . round(floatval($property_total), 3) * $item_quantity . '</td>
                             <td>$' . dolarSum(str_replace(' ', '', $atributes[$property_material]) . '-dolar', $user_id) . '</td>';
         if (!empty($results)) {
           $email_body .= '<td>$ 0</td>
@@ -1309,37 +1309,37 @@ if ($container_orders) {
           // $frames[] = $atributes[$property_frametype];
         }
         if (($property_style == 221) || ($property_style == 227) || ($property_style == 226) || ($property_style == 222) || ($property_style == 228)) {
-          $sum = $sum + (get_post_meta(1, 'Solid-dolar', true) * $basic) / 100;
+          $sum = $sum + (floatval(get_post_meta(1, 'Solid-dolar', true)) * $basic) / 100;
           //echo 'SUM 2: '.$sum.'<br>';
           //echo 'BASIC 2: '.$basic.'<br>';
           $frames[] = $atributes[$property_style];
         }
         if ($property_style == 33) {
-          $sum = get_post_meta(1, 'Shaped-dolar', true) / 1;
+          $sum = floatval(get_post_meta(1, 'Shaped-dolar', true)) / 1;
           //echo 'SUM 3: '.$sum.'<br>';
           //echo 'BASIC 3: '.$basic.'<br>';
           $frames[] = $atributes[$property_style];
         }
         if ($property_style == 34) {
-          $sum = get_post_meta(1, 'French_Door-dolar', true) / 1;
+          $sum = floatval(get_post_meta(1, 'French_Door-dolar', true)) / 1;
           //echo 'SUM 3: '.$sum.'<br>';
           //echo 'BASIC 3: '.$basic.'<br>';
           $frames[] = $atributes[$property_style];
         }
         if ($property_style == 35) {
-          $sum = get_post_meta(1, 'Tracked-dolar', true) / 1;
+          $sum = floatval(get_post_meta(1, 'Tracked-dolar', true)) / 1;
           //echo 'SUM 4: '.$sum.'<br>';
           //echo 'BASIC 4: '.$basic.'<br>';
           $frames[] = $atributes[$property_style];
         }
         if (strlen($property_builtout) > 0 && !empty($property_builtout)) {
           $frdepth = ($framesType[$property_frametype] ?? 0);
-          $sum_build_frame = $frdepth + $property_frametype;
+          $sum_build_frame = $frdepth + floatval($property_frametype);
           if ($sum_build_frame < 100) {
             if (!empty(get_user_meta($user_id, 'Buildout-dolar', true)) || (get_user_meta($user_id, 'Buildout-dolar', true) > 0)) {
-              $sum = $sum + (get_user_meta($user_id, 'Buildout-dolar', true) * $basic) / 100;
+              $sum = $sum + (floatval(get_user_meta($user_id, 'Buildout-dolar', true)) * $basic) / 100;
             } else {
-              $sum = $sum + (get_post_meta(1, 'Buildout-dolar', true) * $basic) / 100;
+              $sum = $sum + (floatval(get_post_meta(1, 'Buildout-dolar', true)) * $basic) / 100;
             }
           } elseif ($sum_build_frame >= 100) {
             get_post_meta($product_id, 'sum_build_frame', true);
@@ -1351,14 +1351,14 @@ if ($container_orders) {
 
         if ($property_frametype == 171) {
 
-          $sum = $sum + (get_post_meta(1, 'P4028X-dolar', true) * $basic) / 100;
+          $sum = $sum + (floatval(get_post_meta(1, 'P4028X-dolar', true)) * $basic) / 100;
           if (!empty(get_post_meta(1, 'blackoutblind-dolar', true)) || (get_post_meta(1, 'blackoutblind-dolar', true) > 0)) {
-            $sum = $sum + get_post_meta(1, 'blackoutblind-dolar', true) * round($property_total, 2);
+            $sum = $sum + floatval(get_post_meta(1, 'blackoutblind-dolar', true)) * round(floatval($property_total), 2);
           }
 
           if (!empty($property_tposttype)) {
             if (!empty(get_post_meta(1, 'tposttype_blackout-dolar', true)) || (get_post_meta(1, 'tposttype_blackout-dolar', true) > 0)) {
-              $sum = $sum + (get_post_meta(1, 'tposttype_blackout-dolar', true) * $basic) / 100;
+              $sum = $sum + (floatval(get_post_meta(1, 'tposttype_blackout-dolar', true)) * $basic) / 100;
             }
           }
         }
@@ -1366,17 +1366,17 @@ if ($container_orders) {
         if (($property_controltype == 403)) {
           if (!empty(get_user_meta($user_id, 'Concealed_Rod-dolar', true)) || (get_user_meta($user_id, 'Concealed_Rod-dolar', true) > 0)) {
             $result = get_user_meta($user_id, 'Concealed_Rod-dolar', true);
-            $sum = $sum + ($result * $basic) / 100;
+            $sum = $sum + (floatval($result) * $basic) / 100;
           } else {
             $result = get_post_meta(1, 'Concealed_Rod-dolar', true);
-            $sum = $sum + $result * $property_total;
+            $sum = $sum + floatval($result) * floatval($property_total);
           }
           // echo 'SUM 6: '.$sum.'<br>';
           // echo 'BASIC 6: '.$basic.'<br>';
           $frames[] = 'Concealed_Rod';
         }
         if (($property_hingecolour == 93)) {
-          $sum = $sum + (get_post_meta(1, 'Stainless_Steel-dolar', true) * $basic) / 100;
+          $sum = $sum + (floatval(get_post_meta(1, 'Stainless_Steel-dolar', true)) * $basic) / 100;
           //echo 'SUM 6: '.$sum.'<br>';
           //echo 'BASIC 6: '.$basic.'<br>';
           $frames[] = 'Stainless_Steel';
@@ -1557,7 +1557,7 @@ if ($container_orders) {
                             <td>' . $property_depth . '</td>
                             <td>' . $item_quantity . '</td>
                             <td>m2</td>
-                            <td>' . round($property_total, 3) * $item_quantity . '</td>
+                            <td>' . round(floatval($property_total), 3) * $item_quantity . '</td>
                             <td>$' . dolarSum(str_replace(' ', '', $atributes[$property_material]) . '-dolar', $user_id) . '</td>';
         if (!empty($results)) {
           $email_body .= '<td>$ 0</td>
@@ -1692,7 +1692,8 @@ function dolarSum($name_prop, $user_id)
   } else {
     $result = get_post_meta(1, $name_prop, true);
   }
-  return $result;
+  // PHP 8: meta gol ('') in aritmetica = TypeError; numeric ramane neschimbat (si la afisare), restul ca pe PHP 7 (0 / prefix numeric)
+  return is_numeric($result) ? $result : floatval($result);
 }
 
 

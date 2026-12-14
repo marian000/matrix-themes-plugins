@@ -43,7 +43,15 @@
                         <tbody>
                         <?php
 
-                        $users = get_users();
+                        // Userul cu grup fix (Groups Portfolio) vede doar dealerii grupului lui
+                        $locked_group = matrix_portfolio_locked_group(get_current_user_id());
+                        if ($locked_group !== '') {
+                            $group_ids = matrix_portfolio_group_ids($locked_group);
+                            // include gol = toți userii, deci grup gol = listă goală
+                            $users = empty($group_ids) ? array() : get_users(array('include' => $group_ids));
+                        } else {
+                            $users = get_users();
+                        }
                         // Array of WP_User objects.
 //                        $i = 0;
                         foreach ($users as $user) {

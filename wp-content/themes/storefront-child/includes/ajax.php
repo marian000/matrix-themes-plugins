@@ -583,6 +583,13 @@ function save_user_message_callback() {
 	if ($user_id <= 0 || !get_userdata($user_id)) {
 		wp_send_json_error('invalid_user', 400);
 	}
+
+	// Userul cu grup fix (Groups Portfolio) vede/scrie notițe doar la dealerii grupului lui
+	$locked_group = matrix_portfolio_locked_group(get_current_user_id());
+	if ($locked_group !== '' && !in_array($user_id, matrix_portfolio_group_ids($locked_group), true)) {
+		wp_send_json_error('forbidden', 403);
+	}
+
 	if ($message === '') {
 		wp_send_json_error('empty_message', 400);
 	}
@@ -614,6 +621,12 @@ function get_user_messages_callback() {
 	$user_id = isset($_POST['user_id']) ? intval($_POST['user_id']) : 0;
 	if ($user_id <= 0) {
 		wp_send_json_error('invalid_user', 400);
+	}
+
+	// Userul cu grup fix (Groups Portfolio) vede/scrie notițe doar la dealerii grupului lui
+	$locked_group = matrix_portfolio_locked_group(get_current_user_id());
+	if ($locked_group !== '' && !in_array($user_id, matrix_portfolio_group_ids($locked_group), true)) {
+		wp_send_json_error('forbidden', 403);
 	}
 
 	$messages = get_user_meta($user_id, 'user_messages', true) ?: [];

@@ -58,6 +58,65 @@ function my_custom_order_colors()
 //teo
 
 /**
+ * Outsider (în afară de userul 192) nu are acces la App Carts.
+ */
+function matrix_outsider_without_appcarts()
+{
+	$current_user = wp_get_current_user();
+	return in_array('outsider', (array) $current_user->roles, true) && get_current_user_id() !== 192;
+}
+
+/**
+ * Userul are un singur rol, outsider (ex. 422, Michael McDermott). 192 (employe +
+ * outsider) și administratorii nu intră aici.
+ */
+function matrix_is_outsider_only()
+{
+	return array_values((array) wp_get_current_user()->roles) === array('outsider');
+}
+
+// Accesul direct din URL (listă, editare, adăugare) la App Carts duce înapoi la profil
+// (la Groups Portfolio pentru cine nu mai are Profile în meniu)
+add_action('current_screen', 'matrix_block_appcarts_for_outsider');
+function matrix_block_appcarts_for_outsider($screen)
+{
+	if ($screen && $screen->post_type === 'appcart' && matrix_outsider_without_appcarts()) {
+		// menu_page_url() e gol dacă pagina nu e înregistrată pentru user (lista de ID-uri/roluri de mai jos)
+		$portfolio_url = matrix_is_outsider_only() ? menu_page_url('groups-portfolio', false) : '';
+		$target = $portfolio_url !== '' ? $portfolio_url : admin_url('profile.php');
+		wp_safe_redirect($target);
+		exit;
+	}
+}
+
+/**
+ * Express (pluginul Matrix Cross-Domain SSO): userii doar cu rolul outsider nu au
+ * „My Express Orders”, chiar dacă billing_company e Lifetime Shutters. Bifa
+ * „Allow SSO Access” din profil le dă totuși acces. Prioritatea 20 rulează după
+ * regula pluginului (10), care ignoră valoarea primită.
+ */
+add_filter('matrix_sso_can_initiate', 'matrix_theme_sso_block_outsider', 20);
+function matrix_theme_sso_block_outsider($can)
+{
+	if (matrix_is_outsider_only() && !get_user_meta(get_current_user_id(), 'matrix_sso_access', true)) {
+		return false;
+	}
+	return $can;
+}
+
+// Pluginul nu verifică regula la generarea tokenului, doar nonce-ul (prezent pe orice pagină)
+add_action('wp_ajax_sso_generate_token', 'matrix_theme_sso_enforce_can_initiate', 1);
+function matrix_theme_sso_enforce_can_initiate()
+{
+	if (!apply_filters('matrix_sso_can_initiate', true)) {
+		wp_send_json_error(array(
+			'code'    => 'forbidden',
+			'message' => 'You do not have access to Express.',
+		));
+	}
+}
+
+/**
  * Adds a submenu page under a custom post type parent.
  */
 add_action('admin_menu', 'matrix_dashboard_menu_control', 700);
@@ -87,6 +146,18 @@ function matrix_dashboard_menu_control()
 		remove_submenu_page('woocommerce', 'wc-addons');
 		remove_submenu_page('woocommerce', 'wc-reports');
 		remove_menu_page('wc-admin&path=/analytics/revenue');
+	}
+
+	// Outsider: fără App Carts (aceeași excepție pentru userul 192 ca mai sus)
+	if (matrix_outsider_without_appcarts()) {
+		remove_menu_page('edit.php?post_type=appcart');
+	}
+
+	// Doar outsider: fără Profile și Login Security (Wordfence) în meniu. Paginile rămân
+	// accesibile din URL / bara de sus (ex. pentru schimbarea parolei)
+	if (matrix_is_outsider_only()) {
+		remove_menu_page('profile.php');
+		remove_menu_page('WFLS');
 	}
 
 	if (in_array('employe', $current_user->roles)) {

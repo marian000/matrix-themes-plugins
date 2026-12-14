@@ -89,8 +89,11 @@ function get_user_ids_by_billing_company_sqm($company_name)
                         <div class="col-sm-6 col-lg-2">
                             <label for="q_status_order_id_eq" class="form-label">Group</label>
                             <?php
+                                $locked_group = matrix_portfolio_locked_group($user_id);
                                 $effective_group_name = 'all_users';
-                                if (isset($_POST['group_name']) && $_POST['group_name'] !== '') {
+                                if ($locked_group !== '') {
+                                    $effective_group_name = $locked_group;
+                                } elseif (isset($_POST['group_name']) && $_POST['group_name'] !== '') {
                                     $effective_group_name = $_POST['group_name'];
                                 } elseif ($user_id === 192) {
                                     $effective_group_name = 'andrew_clients';
@@ -101,9 +104,15 @@ function get_user_ids_by_billing_company_sqm($company_name)
                             <select id="q_status_order_id_eq"
                                 name="group_name"
                                 class="form-select">
+                                <?php
+                                if ($locked_group !== '') {
+                                    // grup fix: doar grupul lui, fără All Dealers
+                                    $groups_created = array($locked_group);
+                                } else { ?>
                                 <option value="all_users" <?php echo ($effective_group_name === 'all_users') ? 'selected' : ''; ?>>All Dealers</option>
                                 <?php
-                                $groups_created = get_post_meta(1, 'groups_created', true);
+                                    $groups_created = get_post_meta(1, 'groups_created', true);
+                                }
                                 foreach ((array) $groups_created as $key => $group_name) {
                                     $selected = ($effective_group_name === $group_name) ? 'selected' : '';
                                     echo '<option value="' . esc_attr($group_name) . '" ' . $selected . '>' . esc_html($group_name) . '</option>';
@@ -217,7 +226,11 @@ function get_user_ids_by_billing_company_sqm($company_name)
         $restrict_to_group = false;
         $group = array();
 
-        if (isset($_POST['group_name']) && $_POST['group_name'] !== '') {
+        if ($locked_group !== '') {
+            // Grup fix: ignorăm group_name trimis din formular
+            $group = matrix_portfolio_group_ids($locked_group);
+            $restrict_to_group = true;
+        } elseif (isset($_POST['group_name']) && $_POST['group_name'] !== '') {
             if ($_POST['group_name'] === 'all_users') {
                 // Treat as "no filter" — show every order in range.
                 $restrict_to_group = false;
@@ -239,7 +252,10 @@ function get_user_ids_by_billing_company_sqm($company_name)
         // Apply user filter — intersect with selected users
         if (isset($_POST['user_filter']) && !empty($_POST['user_filter'])) {
             $selected_users = array_map('intval', $_POST['user_filter']);
-            if ($restrict_to_group && !empty($group)) {
+            if ($locked_group !== '') {
+                // grup fix: doar companii din grupul lui
+                $group = array_values(array_intersect($group, $selected_users));
+            } elseif ($restrict_to_group && !empty($group)) {
                 $group = array_intersect($group, $selected_users);
             } else {
                 $group = $selected_users;
@@ -278,7 +294,8 @@ function get_user_ids_by_billing_company_sqm($company_name)
             $args['customer_id'] = array_values(array_map('intval', $group));
         }
 
-        $orders = wc_get_orders($args);
+        // Grup fix gol (sau companii din afara grupului) = nicio comandă, nu toate comenzile
+        $orders = ($locked_group !== '' && empty($group)) ? array() : wc_get_orders($args);
 
         if (function_exists('my_custom_log')) {
             my_custom_log('PORTFOLIO-SQM', 'args=' . wp_json_encode(array(

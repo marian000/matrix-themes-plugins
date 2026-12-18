@@ -4,6 +4,27 @@ All notable changes to the Shutter Module plugin are documented here.
 
 ---
 
+## [2026-12-18]
+
+### Fixed
+
+- **Configurator pages load about 1.7 s faster** (`templates/prod-1-all.php`, `templates/prod-individual.php`)
+  - Both templates loaded `canvas-demo/static/js/literallycanvas.js`, which does not exist. The 404 goes through
+    WordPress (about 1.6 s on live) and the tag is a synchronous script in the page, so the page stopped rendering
+    until it returned. The tag is removed; Literally Canvas is still loaded from `canvas-demo/_js_libs/literallycanvas.js`
+    a few lines below, as before.
+- **The shutter tables were checked on every request** (`shutter-module.php`)
+  - `shutter_table_attributes()`, `shutter_table_names()`, `shutter_table_property_values()` and
+    `shutter_table_property_fields()` were hooked on `init`, so every page, AJAX and REST request loaded
+    `wp-admin/includes/upgrade.php` and ran `dbDelta()` on four tables. They now run from `shutter_maybe_update_tables()`
+    only when the `shutter_db_version` option differs from `SHUTTER_DB_VERSION` (once after this upload). Bump the
+    constant when a `CREATE TABLE` changes.
+- **404s for the Select2 images** (`css/select2.png`, `css/select2x2.png`, `css/select2-spinner.gif`, new)
+  - `css/application.css` uses them for Select2 boxes, but they were never in the plugin. Added the Select2 3.x images
+    as shipped with WooCommerce.
+
+---
+
 ## [2026-12-03]
 
 Second item does not keep the stile of the first, `docs/second-item-style-not-kept-analysis-plan.md`

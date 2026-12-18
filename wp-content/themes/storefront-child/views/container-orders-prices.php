@@ -1,4 +1,20 @@
 <?php
+// Declared here, before use: inside if() a function exists only once that line has run.
+// The shutter-module plugin declares the same helper with this guard (includes/pricing-helpers.php).
+if (!function_exists('dolarSum')) {
+function dolarSum($name_prop, $user_id)
+{
+  $result = 0;
+  if (!empty(get_user_meta($user_id, $name_prop, true)) || (get_user_meta($user_id, $name_prop, true) > 0)) {
+    $result = get_user_meta($user_id, $name_prop, true);
+  } else {
+    $result = get_post_meta(1, $name_prop, true);
+  }
+  // PHP 8: meta gol ('') in aritmetica = TypeError; numeric ramane neschimbat (si la afisare), restul ca pe PHP 7 (0 / prefix numeric)
+  return is_numeric($result) ? $result : floatval($result);
+}
+}
+
 $csv_matrix_orders = array();
 
 // Frame depth map from the shutter-module plugin (includes/pricing-maps.php), the same one the configurator prices with.
@@ -31,6 +47,10 @@ $email_body = '
 $current_container_id = get_the_id();
 $container_orders = get_post_meta(get_the_id(), 'container_orders', true);
 $csv_orders_array = get_post_meta(get_the_id(), 'csv_orders_invoice_array', true);
+// no CSV read yet: meta is '' (foreach / array_key_exists on a string = warning / TypeError on PHP 8)
+if (!is_array($csv_orders_array)) {
+  $csv_orders_array = array();
+}
 
 // container fara comenzi: meta lipseste si get_post_meta() intoarce '' (arsort pe string = fatal pe PHP 8)
 if (!is_array($container_orders)) {
@@ -39,10 +59,13 @@ if (!is_array($container_orders)) {
 arsort($container_orders);
 $payment_order = 0;
 $payment_order_csv = 0;
+$lifetime_orders = array('total_dolar' => 0, 'csv_total_dolar' => 0);
+$customers_orders = array('total_dolar' => 0, 'csv_total_dolar' => 0);
+// The CSV lines of an order are keyed by the original order ID, also for its repairs: count them once
+// even when the order and its repair(s) are all in the container.
+$csv_counted = array();
 if ($container_orders) {
   //print_r($container_orders);
-  $lifetime_orders = array('total_dolar' => 0, 'csv_total_dolar' => 0);
-  $customers_orders = array('total_dolar' => 0, 'csv_total_dolar' => 0);
   foreach ($container_orders as $order) {
     $container_order = $order;
     $company = get_post_meta($order, '_billing_company', true);
@@ -52,10 +75,14 @@ if ($container_orders) {
       $order_original = get_post_meta($order, 'order-id-original', true);
       $order_id = $order_original; // Use original order ID for array key
       $order = wc_get_order($order_original);
-      $order_data = $order->get_data();
+      if ($order) {
+        $order_data = $order->get_data();
 
-      if (!empty($csv_orders_array) && !array_key_exists($order_id, $csv_orders_array)) {
-        $csv_matrix_orders[$order_id] = '0';
+        if (!empty($csv_orders_array) && !array_key_exists($order_id, $csv_orders_array)) {
+          $csv_matrix_orders[$order_id] = '0';
+        }
+      } else {
+        echo '<script>console.warn("Container Orders Prices: repair without its original order", ' . wp_json_encode(array('repair_id' => $container_order, 'order_id' => $order_original, 'container_id' => $current_container_id)) . ');</script>';
       }
     } else {
       $order = wc_get_order($order);
@@ -78,6 +105,8 @@ if ($container_orders) {
     if ($order) {
       $items = $order->get_items();
       $order_data = $order->get_data();
+      // for a repair $container_order is the repair post, which has no billing company
+      $company = $order->get_billing_company();
       // echo '<pre>';
       // print_r($order_data);
       // echo '</pre>';
@@ -131,6 +160,21 @@ if ($container_orders) {
         $index_items_orders[] = $csv_index;
       }
 
+      // CSV total of the order, once per order (it was summed again on every item and, for an
+      // order with no matching item, left over from the previous order)
+      $total_order_csv = 0;
+      foreach (($csv_orders_array[$order->get_id()] ?? array()) as $csv_item) {
+        $total_order_csv += floatval($csv_item);
+      }
+
+      // Repair: an item without warranty is paid like a normal item, one under warranty is $0.
+      // 'warranty' on the repair post: order item ID => 'Yes' / 'No'.
+      $is_repair = (get_post_type($container_order) == 'order_repair');
+      $warranty = $is_repair ? get_post_meta($container_order, 'warranty', true) : array();
+      if (!is_array($warranty)) {
+        $warranty = array();
+      }
+
       foreach ($order->get_items() as $prod => $item_data) {
         $i++;
         $item_index++;
@@ -138,12 +182,12 @@ if ($container_orders) {
         $product = $item_data->get_product();
         $product_id = $item_data->get_product_id();
         // Get an instance of corresponding the WC_Product object
-        $product_name = $product->get_name(); // Get the product name
 
         $item_quantity = $item_data->get_quantity(); // Get the item quantity
 
         $item_total = $item_data->get_total(); // Get the item line total
         $property_category = get_post_meta($product_id, 'shutter_category', true);
+        $item_paid = !$is_repair || (($warranty[$prod] ?? '') == 'No');
 
         if (in_array($item_index, $index_items_orders) || $property_category === 'Batten') {
 
@@ -210,43 +254,30 @@ if ($container_orders) {
           // echo '<pre>';
           // print_r($term_list->slug);
           // echo '</pre>';
-          if ($product_id == 337 || $product_id == 72951) {
-            $product = wc_get_product($product_id);
+          // 337 Other Colour, 72951 Other Colour Earth: fixed $100, shown and counted as a normal row
+          // (they used to be skipped, which also hid the order totals)
+          $is_other_colour = in_array((int) $product_id, array(337, 72951), true);
+          if ($is_other_colour) {
             $dolar_price = 100;
           }
-          // elseif( $term_list[0]->slug == 'pos' ) {
-          // }
-          elseif ($property_category === 'Batten') {
+          if ($property_category === 'Batten') {
             $b++;
             $a++;
 
-            if (get_post_type($container_order) == 'order_repair') {
-              $dolar_price = 0;
-
-              $total_order = $total_order + 0;
-              $order_sum = $total_order;
-
-              $total_order_csv = 0;
-              foreach (($csv_orders_array[$order->get_id()] ?? array()) as $csv_item) {
-                $total_order_csv = 0 + $total_order_csv;
-              }
-            } else {
-              if (empty($dolar_price)) {
-                $battenCustomDolar = floatval(get_post_meta(1, 'BattenCustom-dolar', true));
-                $dolar_price = floatval($property_total) * $battenCustomDolar;
-              }
-
-              $total_order = floatval($total_order) + floatval($dolar_price) * $item_data['quantity'];
-              $order_sum = $total_order;
-
-              $total_order_csv = 0;
-              foreach (($csv_orders_array[$order->get_id()] ?? array()) as $csv_item) {
-                $total_order_csv = floatval($csv_item) + floatval($total_order_csv);
-              }
+            if (empty($dolar_price)) {
+              $battenCustomDolar = floatval(get_post_meta(1, 'BattenCustom-dolar', true));
+              $dolar_price = floatval($property_total) * $battenCustomDolar;
             }
+            if (!$item_paid) {
+              $dolar_price = 0;
+            }
+
+            $total_order = floatval($total_order) + floatval($dolar_price) * $item_data['quantity'];
+            $order_sum = $total_order;
 
             $diff_sum = floatval($order_sum) - floatval($total_order_csv);
 
+            $diff_class_sum = 'neutral';
             if ($diff_sum < 0) {
               $diff_class_sum = 'negative';
             } elseif ($diff_sum > 0) {
@@ -271,46 +302,40 @@ if ($container_orders) {
 
             $email_body .= '<tr id="' . $container_order . '-1">';
             if (get_post_type($container_order) == 'order_repair') {
-              $email_body .= '<td>LFR' . $order->get_order_number() . ' - ' . get_post_meta($order->get_id(), 'cart_name', true) . '</td>';
+              $email_body .= '<td>LFR' . $order->get_order_number() . ' - ' . esc_html(get_post_meta($order->get_id(), 'cart_name', true)) . '</td>';
             } else {
-              $email_body .= '<td>LF0' . $order->get_order_number() . ' - ' . get_post_meta($order->get_id(), 'cart_name', true) . '</td>';
+              $email_body .= '<td>LF0' . $order->get_order_number() . ' - ' . esc_html(get_post_meta($order->get_id(), 'cart_name', true)) . '</td>';
             }
             //$email_body .= '<td>LF0' . $order->get_order_number() . ' - ' . get_post_meta($order->get_id(), 'cart_name', true) . '</td>;
             $email_body .= '<td>' . $a . '</td>
                             <td>';
-            if (!empty($term_list[0]) && $term_list[0]->slug == 'pos') {
-              $email_body .= '' . get_the_title($product_id) . '';
+            if ($is_other_colour || (!empty($term_list[0]) && $term_list[0]->slug == 'pos')) {
+              $email_body .= esc_html(get_the_title($product_id));
             } else {
-              $email_body .= '' . $atributes[$property_material] . '';
+              $email_body .= esc_html($atributes[$property_material] ?? '');
             }
             $email_body .= '</td>
-                            <td>' . $property_width . '</td>
-                            <td>' . $property_height . '</td>
-                            <td>' . $property_depth . '</td>
+                            <td>' . esc_html($property_width) . '</td>
+                            <td>' . esc_html($property_height) . '</td>
+                            <td>' . esc_html($property_depth) . '</td>
                             <td>' . $item_quantity . '</td>
                             <td>m2</td>
                             <td>' . round(floatval($property_total), 3) * $item_quantity . '</td>
-                            <td>$' . dolarSum(str_replace(' ', '', $atributes[$property_material]) . '-dolar', $user_id) . '</td>';
+                            <td>$' . dolarSum(str_replace(' ', '', ($atributes[$property_material] ?? '')) . '-dolar', $user_id) . '</td>';
 
-            if (get_post_type($container_order) == 'order_repair') {
-              $email_body .= '<td>$ 0</td>
-                            <td class="csv-amount">$ 0</td>
-                            <td class="csv-diff ' . $diff_class . '">$ 0</td>
-                            <td>';
-            } else {
-              $email_body .= '<td>$' . round($dolar_price, 2) * $item_quantity . '</td>
+            // repair: $dolar_price is already 0 for an item under warranty
+            $email_body .= '<td>$' . round(floatval($dolar_price), 2) * $item_quantity . '</td>
                             <td class="csv-amount">$' . ($csv_orders_array[$order->get_id()]['batten-' . $b] ?? '') . '</td>
                             <td class="csv-diff ' . $diff_class . '">$' . number_format($diff_amount, 2, ',', '') . '</td>
                             <td>';
-            }
 
 //                foreach ($frames as $frame) {
-//                    $email_body .= '' . $frame . ' - ' . get_post_meta(1, $frame . '-dolar', true) . '<br>';
+//                    $email_body .= esc_html($frame) . ' - ' . esc_html(get_post_meta(1, $frame . '-dolar', true)) . '<br>';
 //                }
             $email_body .= '</td>
                             <td>';
             if ($a == $size) {
-              $email_body .= '$ ' . $order_sum . '';
+              $email_body .= '$ ' . number_format($order_sum, 2, ',', '') . '';
             }
             $email_body .= '</td>
                             <td class="csv-total">';
@@ -329,44 +354,13 @@ if ($container_orders) {
             if (!empty($property_nr_sections)) {
               $a++;
               $indiv_amount_csv = 0;
+              $nr_sections = intval($property_nr_sections);
 
-              if (get_post_type($container_order) == 'order_repair') {
-                if (empty($dolar_price)) {
-                  $dolar_price = $sum;
-                }
-                $dolar_price = 0;
-
-                $total_order = $total_order + 0;
-                $order_sum = $total_order;
-
-                $total_order_csv = 0;
-                foreach (($csv_orders_array[$order->get_id()] ?? array()) as $csv_item) {
-                  $total_order_csv = 0 + $total_order_csv;
-                }
-
-                global $wpdb;
-                $key = 'order-id-original';
-                $value = $order->get_id();
-                $results = $wpdb->get_results("select post_id from $wpdb->postmeta where meta_value = $value AND meta_key = 'order-id-original'", ARRAY_A);
-                $repair_id = $results[0]['post_id'];
-
-                $warranty = get_post_meta($repair_id, 'warranty', true);
-              } else {
-                if (empty($dolar_price)) {
-                  $dolar_price = $sum;
-                }
-
-                $total_order = $total_order + $dolar_price * $item_data['quantity'];
-                $order_sum = $total_order;
-
-                $total_order_csv = 0;
-                foreach (($csv_orders_array[$order->get_id()] ?? array()) as $csv_item) {
-                  $total_order_csv = floatval($csv_item) + floatval($total_order_csv);
-                }
-              }
-
-              for ($sec = 1; $sec <= $property_nr_sections; $sec++) {
-                $k++;
+              // 1) USD price of each section, used only when the item has no stored dolar_price
+              //    (the order total used to read $sum before it was calculated, i.e. from the previous item)
+              $section_sums = array();
+              $section_frames = array();
+              for ($sec = 1; $sec <= $nr_sections; $sec++) {
                 /*  **********************************************************************
 								--------------------------  Calcul Suma Dolari --------------------------
 								**********************************************************************  */
@@ -376,34 +370,36 @@ if ($container_orders) {
                 //$discount_custom = get_user_meta($user_id, 'discount_custom',true);
                 $frames = array();
 
-                $sum = floatval($property_total) * floatval(get_post_meta(1, $atributes[$property_material] . '-dolar', true));
-                $basic = floatval($property_total) * floatval(get_post_meta(1, $atributes[$property_material] . '-dolar', true));
+                // each section on its own SQM (was the whole item's SQM, then the previous section's)
+                $section_sqm = floatval(get_post_meta($product_id, 'property_total_section' . $sec, true));
+                $sum = $section_sqm * floatval(get_post_meta(1, ($atributes[$property_material] ?? '') . '-dolar', true));
+                $basic = $section_sqm * floatval(get_post_meta(1, ($atributes[$property_material] ?? '') . '-dolar', true));
 
-                $frames[] = $atributes[$property_frametype];
+                $frames[] = ($atributes[$property_frametype] ?? '');
 
                 if (($property_style == 221) || ($property_style == 227) || ($property_style == 226) || ($property_style == 222) || ($property_style == 228)) {
                   $dolar_sum = dolarSum('Solid-dolar', $user_id);
 
                   $sum = $sum + ($dolar_sum * $basic) / 100;
-                  $frames[] = $atributes[$property_style];
+                  $frames[] = ($atributes[$property_style] ?? '');
                 }
                 if ($property_style == 33) {
                   $dolar_sum = dolarSum('Shaped-dolar', $user_id);
 
                   $sum = $dolar_sum / 1;
-                  $frames[] = $atributes[$property_style];
+                  $frames[] = ($atributes[$property_style] ?? '');
                 }
                 if ($property_style == 34) {
                   $dolar_sum = dolarSum('French_Door-dolar', $user_id);
 
                   $sum = $dolar_sum / 1;
-                  $frames[] = $atributes[$property_style];
+                  $frames[] = ($atributes[$property_style] ?? '');
                 }
                 if ($property_style == 35) {
                   $dolar_sum = dolarSum('Tracked-dolar', $user_id);
 
                   $sum = $dolar_sum / 1;
-                  $frames[] = $atributes[$property_style];
+                  $frames[] = ($atributes[$property_style] ?? '');
                 }
                 if (strlen($property_builtout) > 0 && !empty($property_builtout)) {
                   $frdepth = ($framesType[$property_frametype] ?? 0);
@@ -425,7 +421,7 @@ if ($container_orders) {
                     $sum = $sum + (floatval($result) * $basic) / 100;
                   } else {
                     $result = get_post_meta(1, 'Concealed_Rod-dolar', true);
-                    $sum = $sum + floatval($result) * floatval($property_total);
+                    $sum = $sum + floatval($result) * $section_sqm;
                   }
 
                   $frames[] = 'Concealed_Rod';
@@ -463,7 +459,7 @@ if ($container_orders) {
                   $dolar_sum = dolarSum('Colors-dolar', $user_id);
 
                   $sum = $sum + ($dolar_sum * $basic) / 100;
-                  $frames[] = $atributes[$property_shuttercolour];
+                  $frames[] = ($atributes[$property_shuttercolour] ?? '');
                 }
                 if (!empty($property_ringpull) && $property_ringpull == 'Yes') {
                   $dolar_sum = dolarSum('Ringpull-dolar', $user_id);
@@ -488,9 +484,29 @@ if ($container_orders) {
 								--------------------------   END - Calcul Suma Dolari --------------------------
 								**********************************************************************  */
 
+                $section_sums[$sec] = $sum;
+                $section_frames[$sec] = $frames;
+              }
+
+              // 2) item and order totals
+              if (empty($dolar_price)) {
+                $dolar_price = array_sum($section_sums);
+              }
+              if (!$item_paid) {
+                $dolar_price = 0;
+              }
+              $total_order = $total_order + floatval($dolar_price) * $item_data['quantity'];
+              $order_sum = $total_order;
+
+              // 3) one row per section
+              for ($sec = 1; $sec <= $nr_sections; $sec++) {
+                $k++;
+                $frames = $section_frames[$sec];
+
                 $indiv_amount_csv = $indiv_amount_csv + floatval($csv_orders_array[$order->get_id()][$k] ?? 0);
 
                 $diff_sum = floatval($order_sum) - floatval($total_order_csv);
+                $diff_class_sum = 'neutral';
                 if ($diff_sum < 0) {
                   $diff_class_sum = 'negative';
                 } elseif ($diff_sum > 0) {
@@ -516,57 +532,41 @@ if ($container_orders) {
 // if($a == $size ){  $order_sum = $total_order; }
                 $email_body .= '<tr id="' . $container_order . '-2">';
                 if (get_post_type($container_order) == 'order_repair') {
-                  $email_body .= '<td>LFR' . $order->get_order_number() . ' - ' . get_post_meta($order->get_id(), 'cart_name', true) . '</td>';
+                  $email_body .= '<td>LFR' . $order->get_order_number() . ' - ' . esc_html(get_post_meta($order->get_id(), 'cart_name', true)) . '</td>';
                 } else {
-                  $email_body .= '<td>LF0' . $order->get_order_number() . ' - ' . get_post_meta($order->get_id(), 'cart_name', true) . '</td>';
+                  $email_body .= '<td>LF0' . $order->get_order_number() . ' - ' . esc_html(get_post_meta($order->get_id(), 'cart_name', true)) . '</td>';
                 }
 
                 $email_body .= '<td>' . $a . '</td>
                             <td>';
-                if (!empty($term_list[0]) && $term_list[0]->slug == 'pos') {
-                  $email_body .= '' . get_the_title($product_id) . '';
+                if ($is_other_colour || (!empty($term_list[0]) && $term_list[0]->slug == 'pos')) {
+                  $email_body .= esc_html(get_the_title($product_id));
                 } else {
-                  $email_body .= '' . $atributes[$property_material] . ' Idv' . $sec;
+                  $email_body .= esc_html($atributes[$property_material] ?? '') . ' Idv' . $sec;
                 }
                 $email_body .= '</td>
-                            <td>' . get_post_meta($product_id, 'property_width' . $sec, true) . '</td>
-                            <td>' . $property_height . '</td>
-                            <td>' . $property_depth . '</td>
+                            <td>' . esc_html(get_post_meta($product_id, 'property_width' . $sec, true)) . '</td>
+                            <td>' . esc_html($property_height) . '</td>
+                            <td>' . esc_html($property_depth) . '</td>
                             <td>' . $item_quantity . '</td>
                             <td>m2</td>';
-                if (get_post_type($container_order) == 'order_repair') {
-                  $email_body .= '<td>0</td>';
-                } else {
-                  $property_total = get_post_meta($product_id, 'property_total_section' . $sec, true);
-                  $email_body .= '<td>' . round(floatval($property_total), 3) * $item_quantity . '</td>';
-                }
-                $email_body .= '<td>$' . dolarSum(str_replace(' ', '', $atributes[$property_material]) . '-dolar', $user_id) . '</td>';
+                $email_body .= '<td>' . round(floatval(get_post_meta($product_id, 'property_total_section' . $sec, true)), 3) * $item_quantity . '</td>';
+                $email_body .= '<td>$' . dolarSum(str_replace(' ', '', ($atributes[$property_material] ?? '')) . '-dolar', $user_id) . '</td>';
 
-                if (get_post_type($container_order) == 'order_repair') {
-                  if (($warranty[$prod] ?? '') == 'No') {
-                    $repair_price = round($dolar_price, 2) * $item_quantity;
-                  } else {
-                    $repair_price = 0;
-                  }
-                  $email_body .= '<td> $' . $repair_price . '</td>
-                            <td class="csv-amount">$' . ($csv_orders_array[$order->get_id()][$k] ?? '') . '</td>
-                            <td class="csv-diff ' . $diff_class . '">$' . number_format($diff_amount, 2, ',', '') . '</td>
-                            <td>';
-                } else {
-                  if ($property_nr_sections == $sec) {
-                    $email_body .= '<td>$' . round($dolar_price, 2) * $item_quantity . '</td>
+                // repair: $dolar_price is already 0 for an item under warranty
+                if ($property_nr_sections == $sec) {
+                  $email_body .= '<td>$' . round(floatval($dolar_price), 2) * $item_quantity . '</td>
                             <td class="csv-amount">$' . $indiv_amount_csv . '</td>
                             <td class="csv-diff ' . $diff_class . '">$' . number_format($diff_amount, 2, ',', '') . '</td>
                             <td>';
-                  } else {
-                    $email_body .= '<td>$0</td>
+                } else {
+                  $email_body .= '<td>$0</td>
                             <td class="csv-amount">$0</td>
                             <td class="csv-diff ' . $diff_class . '">$' . number_format($diff_amount, 2, ',', '') . '</td>
                             <td>';
-                  }
                 }
                 foreach ($frames as $frame) {
-                  $email_body .= '' . $frame . ' - ' . get_post_meta(1, $frame . '-dolar', true) . '<br>';
+                  $email_body .= esc_html($frame) . ' - ' . esc_html(get_post_meta(1, $frame . '-dolar', true)) . '<br>';
                 }
                 $email_body .= '</td>
                             <td>';
@@ -600,11 +600,11 @@ if ($container_orders) {
               //$discount_custom = get_user_meta($user_id, 'discount_custom',true);
               $frames = array();
 
-              $sum = floatval(get_post_meta(1, $atributes[$property_material] . '-dolar', true));
-              $basic = floatval(get_post_meta(1, $atributes[$property_material] . '-dolar', true));
+              $sum = floatval(get_post_meta(1, ($atributes[$property_material] ?? '') . '-dolar', true));
+              $basic = floatval(get_post_meta(1, ($atributes[$property_material] ?? '') . '-dolar', true));
 
-              $sum = floatval($property_total) * floatval(get_post_meta(1, $atributes[$property_material] . '-dolar', true));
-              $basic = floatval($property_total) * floatval(get_post_meta(1, $atributes[$property_material] . '-dolar', true));
+              $sum = floatval($property_total) * floatval(get_post_meta(1, ($atributes[$property_material] ?? '') . '-dolar', true));
+              $basic = floatval($property_total) * floatval(get_post_meta(1, ($atributes[$property_material] ?? '') . '-dolar', true));
               //echo 'SUM 1: '.$sum.'<br>';
               //echo 'BASIC 1: '.$basic.'<br>';
 
@@ -613,24 +613,24 @@ if ($container_orders) {
               // $basic = $property_total*100;
               // echo 'BASIC 1: '.$basic.'<br>';
               //style
-              $frames[] = $atributes[$property_frametype];
+              $frames[] = ($atributes[$property_frametype] ?? '');
               if ($property_frametype == 171) {
                 //$sum = get_post_meta(1, 'P4028X-dolar', true) / 1;
                 //echo 'SUM 10: '.$sum.'<br>';
                 //echo 'BASIC 10: '.$basic.'<br>';
-                //$frames[] = $atributes[$property_frametype];
+                //$frames[] = ($atributes[$property_frametype] ?? '');
               }
               if ($property_frametype == 322) {
                 //$sum = get_post_meta(1, 'P4008T-dolar', true) / 1;
                 //echo 'SUM 10: '.$sum.'<br>';
                 //echo 'BASIC 10: '.$basic.'<br>';
-                //$frames[] = $atributes[$property_frametype];
+                //$frames[] = ($atributes[$property_frametype] ?? '');
               }
               if ($property_frametype == 319) {
                 //$sum = get_post_meta(1, 'P4008W-dolar', true) / 1;
                 //echo 'SUM 10: '.$sum.'<br>';
                 //echo 'BASIC 10: '.$basic.'<br>';
-                //$frames[] = $atributes[$property_frametype];
+                //$frames[] = ($atributes[$property_frametype] ?? '');
               }
               if (($property_style == 221) || ($property_style == 227) || ($property_style == 226) || ($property_style == 222) || ($property_style == 228)) {
                 $dolar_sum = dolarSum('Solid-dolar', $user_id);
@@ -638,7 +638,7 @@ if ($container_orders) {
                 $sum = $sum + ($dolar_sum * $basic) / 100;
                 //echo 'SUM 2: '.$sum.'<br>';
                 //echo 'BASIC 2: '.$basic.'<br>';
-                $frames[] = $atributes[$property_style];
+                $frames[] = ($atributes[$property_style] ?? '');
               }
               if ($property_style == 33) {
                 $dolar_sum = dolarSum('Shaped-dolar', $user_id);
@@ -646,7 +646,7 @@ if ($container_orders) {
                 $sum = $dolar_sum / 1;
                 //echo 'SUM 3: '.$sum.'<br>';
                 //echo 'BASIC 3: '.$basic.'<br>';
-                $frames[] = $atributes[$property_style];
+                $frames[] = ($atributes[$property_style] ?? '');
               }
               if ($property_style == 34) {
                 $dolar_sum = dolarSum('French_Door-dolar', $user_id);
@@ -654,7 +654,7 @@ if ($container_orders) {
                 $sum = $dolar_sum / 1;
                 //echo 'SUM 3: '.$sum.'<br>';
                 //echo 'BASIC 3: '.$basic.'<br>';
-                $frames[] = $atributes[$property_style];
+                $frames[] = ($atributes[$property_style] ?? '');
               }
               if ($property_style == 35) {
                 $dolar_sum = dolarSum('Tracked-dolar', $user_id);
@@ -662,7 +662,7 @@ if ($container_orders) {
                 $sum = $dolar_sum / 1;
                 //echo 'SUM 4: '.$sum.'<br>';
                 //echo 'BASIC 4: '.$basic.'<br>';
-                $frames[] = $atributes[$property_style];
+                $frames[] = ($atributes[$property_style] ?? '');
               }
               if (strlen($property_builtout) > 0 && !empty($property_builtout)) {
                 $frdepth = ($framesType[$property_frametype] ?? 0);
@@ -795,7 +795,7 @@ if ($container_orders) {
                 $sum = $sum + ($dolar_sum * $basic) / 100;
                 //echo 'SUM 11: '.$sum.'<br>';
                 //echo 'BASIC 11: '.$basic.'<br>';
-                $frames[] = $atributes[$property_shuttercolour];
+                $frames[] = ($atributes[$property_shuttercolour] ?? '');
               }
               if (!empty($property_ringpull) && $property_ringpull == 'Yes') {
                 $dolar_sum = dolarSum('Ringpull-dolar', $user_id);
@@ -828,42 +828,18 @@ if ($container_orders) {
 							--------------------------   END - Calcul Suma Dolari --------------------------
 							**********************************************************************  */
 
-              if (get_post_type($container_order) == 'order_repair') {
-                if (empty($dolar_price)) {
-                  $dolar_price = $sum;
-                }
+              if (empty($dolar_price)) {
+                $dolar_price = $sum;
+              }
+              if (!$item_paid) {
                 $dolar_price = 0;
-
-                $total_order = $total_order + 0;
-                $order_sum = $total_order;
-
-                $total_order_csv = 0;
-                foreach (($csv_orders_array[$order->get_id()] ?? array()) as $csv_item) {
-                  $total_order_csv = 0 + $total_order_csv;
-                }
-
-                global $wpdb;
-                $key = 'order-id-original';
-                $value = $order->get_id();
-                $results = $wpdb->get_results("select post_id from $wpdb->postmeta where meta_value = $value AND meta_key = 'order-id-original'", ARRAY_A);
-                $repair_id = $results[0]['post_id'];
-
-                $warranty = get_post_meta($repair_id, 'warranty', true);
-              } else {
-                if (empty($dolar_price)) {
-                  $dolar_price = $sum;
-                }
-
-                $total_order = $total_order + $dolar_price * $item_data['quantity'];
-                $order_sum = $total_order;
-
-                $total_order_csv = 0;
-                foreach (($csv_orders_array[$order->get_id()] ?? array()) as $csv_item) {
-                  $total_order_csv = floatval($csv_item) + floatval($total_order_csv);
-                }
               }
 
+              $total_order = $total_order + floatval($dolar_price) * $item_data['quantity'];
+              $order_sum = $total_order;
+
               $diff_sum = floatval($order_sum) - floatval($total_order_csv);
+              $diff_class_sum = 'neutral';
               if ($diff_sum < 0) {
                 $diff_class_sum = 'negative';
               } elseif ($diff_sum > 0) {
@@ -885,49 +861,34 @@ if ($container_orders) {
 // if($a == $size ){  $order_sum = $total_order; }
               $email_body .= '<tr id="' . $container_order . '-3">';
               if (get_post_type($container_order) == 'order_repair') {
-                $email_body .= '<td>LFR' . $order->get_order_number() . ' - ' . get_post_meta($order->get_id(), 'cart_name', true) . '</td>';
+                $email_body .= '<td>LFR' . $order->get_order_number() . ' - ' . esc_html(get_post_meta($order->get_id(), 'cart_name', true)) . '</td>';
               } else {
-                $email_body .= '<td>LF0' . $order->get_order_number() . ' - ' . get_post_meta($order->get_id(), 'cart_name', true) . '</td>';
+                $email_body .= '<td>LF0' . $order->get_order_number() . ' - ' . esc_html(get_post_meta($order->get_id(), 'cart_name', true)) . '</td>';
               }
 
               $email_body .= '<td>' . $a . '</td>
                             <td>';
-              if (!empty($term_list[0]) && $term_list[0]->slug == 'pos') {
-                $email_body .= '' . get_the_title($product_id) . '';
+              if ($is_other_colour || (!empty($term_list[0]) && $term_list[0]->slug == 'pos')) {
+                $email_body .= esc_html(get_the_title($product_id));
               } else {
-                $email_body .= '' . $atributes[$property_material] . '';
+                $email_body .= esc_html($atributes[$property_material] ?? '');
               }
               $email_body .= '</td>
-                            <td>' . $property_width . '</td>
-                            <td>' . $property_height . '</td>
-                            <td>' . $property_depth . '</td>
+                            <td>' . esc_html($property_width) . '</td>
+                            <td>' . esc_html($property_height) . '</td>
+                            <td>' . esc_html($property_depth) . '</td>
                             <td>' . $item_quantity . '</td>
                             <td>m2</td>';
-              if (get_post_type($container_order) == 'order_repair') {
-                $email_body .= '<td>0</td>';
-              } else {
-                $email_body .= '<td>' . round(floatval($property_total), 3) * $item_quantity . '</td>';
-              }
-              $email_body .= '<td>$' . dolarSum(str_replace(' ', '', $atributes[$property_material]) . '-dolar', $user_id) . '</td>';
+              $email_body .= '<td>' . round(floatval($property_total), 3) * $item_quantity . '</td>';
+              $email_body .= '<td>$' . dolarSum(str_replace(' ', '', ($atributes[$property_material] ?? '')) . '-dolar', $user_id) . '</td>';
 
-              if (get_post_type($container_order) == 'order_repair') {
-                if (($warranty[$prod] ?? '') == 'No') {
-                  $repair_price = round($dolar_price, 2) * $item_quantity;
-                } else {
-                  $repair_price = 0;
-                }
-                $email_body .= '<td> $' . $repair_price . '</td>
+              // repair: $dolar_price is already 0 for an item under warranty
+              $email_body .= '<td>$' . round(floatval($dolar_price), 2) * $item_quantity . '</td>
                             <td class="csv-amount">$' . ($csv_orders_array[$order->get_id()][$k] ?? '') . '</td>
                             <td class="csv-diff ' . $diff_class . '">$' . number_format($diff_amount, 2, ',', '') . '</td>
                             <td>';
-              } else {
-                $email_body .= '<td>$' . round($dolar_price, 2) * $item_quantity . '</td>
-                            <td class="csv-amount">$' . ($csv_orders_array[$order->get_id()][$k] ?? '') . '</td>
-                            <td class="csv-diff ' . $diff_class . '">$' . number_format($diff_amount, 2, ',', '') . '</td>
-                            <td>';
-              }
               foreach ($frames as $frame) {
-                $email_body .= '' . $frame . ' - ' . get_post_meta(1, $frame . '-dolar', true) . '<br>';
+                $email_body .= esc_html($frame) . ' - ' . esc_html(get_post_meta(1, $frame . '-dolar', true)) . '<br>';
               }
               $email_body .= '</td>
                             <td>';
@@ -938,8 +899,6 @@ if ($container_orders) {
                             <td class="csv-total">';
               if ($a == $size) {
                 $email_body .= '$ ' . number_format($total_order_csv, 2, ',', '') . '';
-                if ($company === 'Lifetime Shutters') {
-                }
               }
               $email_body .= '</td>
                         <td class="csv-diff-sum ' . $diff_class_sum . '">';
@@ -949,21 +908,23 @@ if ($container_orders) {
               }
               $email_body .= '</td>
                         </tr>';
-
-              if ($company === 'Lifetime Shutters') {
-                $lifetime_orders['total_dolar'] += $order_sum;
-                $lifetime_orders['csv_total_dolar'] += $total_order_csv;
-              } else {
-                $customers_orders['total_dolar'] += $order_sum;
-                $customers_orders['csv_total_dolar'] += $total_order_csv;
-              }
             }
           }
         }
       }
-      if (get_post_type($container_order) != 'order_repair') {
-        $payment_order = $payment_order + $total_order;
-        $payment_order_csv = $payment_order_csv + $total_order_csv;
+      // Once per order (was added on every shutter row with the running total, so overcounted, and
+      // skipped batten-only and individual-only orders). Repairs count too: their items without
+      // warranty are paid.
+      $order_csv_once = isset($csv_counted[$order->get_id()]) ? 0 : $total_order_csv;
+      $csv_counted[$order->get_id()] = true;
+      $payment_order = $payment_order + $total_order;
+      $payment_order_csv = $payment_order_csv + $order_csv_once;
+      if ($company === 'Lifetime Shutters') {
+        $lifetime_orders['total_dolar'] += $total_order;
+        $lifetime_orders['csv_total_dolar'] += $order_csv_once;
+      } else {
+        $customers_orders['total_dolar'] += $total_order;
+        $customers_orders['csv_total_dolar'] += $order_csv_once;
       }
       //$payment_order = $payment_order + $total_order;
     }
@@ -975,43 +936,29 @@ if ($container_orders) {
   $csv_matrix_orders_plus = array();
   //  print_r($csv_orders_array);
   foreach ($csv_orders_array as $order => $val) {
+    // CSV lines whose order number was not found on the site are stored under '' (see
+    // matrix_csv_container_order_id()); they used to give "meta_value = " SQL errors here
+    if (!is_numeric($order) || (int) $order <= 0) {
+      echo '<script>console.warn("Container Orders Prices: CSV lines with an order number not found on the site", ' . wp_json_encode(array('lines' => array_keys((array) $val), 'container_id' => $current_container_id)) . ');</script>';
+      continue;
+    }
 
     global $wpdb;
-    $results = $wpdb->get_results("select post_id from $wpdb->postmeta where meta_key = 'order-id-original' AND meta_value = $order", ARRAY_A);
-    $repairs_array = array();
-    if ($results) {
-      foreach ($results as $repair) {
-        $order_id = $repair['post_id'];
-        $repairs_array[] = $order_id;
-      }
-      // parcurg fiecare order din csv si vad daca exista un repair si il adaug in array
-      // daca arrayul de repairs si cel de container au id-uri in comune inseamna ca exista in container, altfel se adauga in order_plus
-      // din cauza ca id-ul din container exista si el are si repair, id-ul de repair nu e gasit in container si il adauga in orders_plus
-      $same_ids = array_intersect($repairs_array, $container_orders);
-      $repair_in_container = get_post_meta($order_id, 'container_id', true);
+    $repairs_array = $wpdb->get_col($wpdb->prepare("SELECT post_id FROM $wpdb->postmeta WHERE meta_key = 'order-id-original' AND meta_value = %s", (string) (int) $order));
 
-      if (empty($same_ids) && !empty($repair_in_container) && $current_container_id == $repair_in_container) {
-        $order_number = get_post_meta($order, '_order_number', true);
-        if (!empty($csv_orders_array) && !in_array($order_id, $container_orders)) {
-          $csv_matrix_orders_plus[$order] = '0';
-          // echo '<br> CSV order R not found in container ' . $order . ' - LFR' . $order_number . ' ';
-        }
-      }
-      //print_r($results);
-    } else {
-      $order_number = get_post_meta($order, '_order_number', true);
-      if (!empty($csv_orders_array) && !in_array($order, $container_orders)) {
-        if ($order != 0 || !empty($order)) {
-          $csv_matrix_orders_plus[$order] = '0';
-          // echo '<br> CSV order not found in container ' . $order . ' - LF0' . $order_number;
-        }
-      }
+    // in the container itself, or through one of its repairs: not an extra order
+    if (in_array((int) $order, array_map('intval', $container_orders), true)) {
+      continue;
     }
+    if (array_intersect(array_map('intval', $repairs_array), array_map('intval', $container_orders))) {
+      continue;
+    }
+    $csv_matrix_orders_plus[$order] = '0';
   }
 
   foreach ($csv_matrix_orders_plus as $order => $val) {
     global $wpdb;
-    $results = $wpdb->get_results("select post_id from $wpdb->postmeta where meta_key = 'order-id-original' AND meta_value = $order", ARRAY_A);
+    $results = $wpdb->get_col($wpdb->prepare("SELECT post_id FROM $wpdb->postmeta WHERE meta_key = 'order-id-original' AND meta_value = %s", (string) (int) $order));
 
     //$order = new WC_Order( $order_id );
     //$order = wc_get_order($order);
@@ -1036,6 +983,27 @@ if (!$order) {
 
 $items = $order->get_items();
 $order_data = $order->get_data();
+$company = $order->get_billing_company();
+
+    // A repair of this order shipped in this container (its post is not in the container's list):
+    // the rows are shown as LFR and items under warranty are $0.
+    $repair_in_this_container = 0;
+    foreach ($results as $repair_post_id) {
+      if ((string) get_post_meta($repair_post_id, 'container_id', true) === (string) $current_container_id) {
+        $repair_in_this_container = (int) $repair_post_id;
+        break;
+      }
+    }
+    $is_repair = $repair_in_this_container > 0;
+    $warranty = $is_repair ? get_post_meta($repair_in_this_container, 'warranty', true) : array();
+    if (!is_array($warranty)) {
+      $warranty = array();
+    }
+
+    $total_order_csv = 0;
+    foreach (($csv_orders_array[$order->get_id()] ?? array()) as $csv_item) {
+      $total_order_csv += floatval($csv_item);
+    }
 
     // echo '<pre>';
     // print_r($order_data);
@@ -1089,11 +1057,11 @@ $order_data = $order->get_data();
       $product = $item_data->get_product();
       $product_id = $item_data->get_product_id();
       // Get an instance of corresponding the WC_Product object
-      $product_name = $product->get_name(); // Get the product name
 
       $item_quantity = $item_data->get_quantity(); // Get the item quantity
 
       $item_total = $item_data->get_total(); // Get the item line total
+      $item_paid = !$is_repair || (($warranty[$prod] ?? '') == 'No');
 
       $property_room_other = get_post_meta($product_id, 'property_room_other', true);
       $property_style = get_post_meta($product_id, 'property_style', true);
@@ -1157,47 +1125,30 @@ $order_data = $order->get_data();
       // echo '<pre>';
       // print_r($term_list->slug);
       // echo '</pre>';
-      if ($product_id == 337 || $product_id == 72951) {
-        $product = wc_get_product($product_id);
+      // 337 Other Colour, 72951 Other Colour Earth: fixed $100, shown and counted as a normal row
+      $is_other_colour = in_array((int) $product_id, array(337, 72951), true);
+      if ($is_other_colour) {
         $dolar_price = 100;
       }
-      // elseif( $term_list[0]->slug == 'pos' ) {
-      // }
-      elseif ($property_category === 'Batten') {
+      if ($property_category === 'Batten') {
         $b++;
         $a++;
 
-        if (!empty($results)) {
-          if (empty($dolar_price)) {
-            $dolar_price = 0;
-          }
-
-          $total_order = $total_order + 0;
-          $order_sum = $total_order;
-
-          $total_order_csv = 0;
-          foreach (($csv_orders_array[$order->get_id()] ?? array()) as $csv_item) {
-            $total_order_csv = 0 + $total_order_csv;
-          }
-
-          $diff_sum = 0;
-        } else {
-          if (empty($dolar_price)) {
-            $battenCustomDolar = floatval(get_post_meta(1, 'BattenCustom-dolar', true));
-            $dolar_price = floatval($property_total) * $battenCustomDolar;
-          }
-
-          $total_order = $total_order + 0 * $item_data['quantity'];
-          $order_sum = $total_order;
-
-          $total_order_csv = 0;
-          foreach (($csv_orders_array[$order->get_id()] ?? array()) as $csv_item) {
-            $total_order_csv = floatval($csv_item) + floatval($total_order_csv);
-          }
-
-          $diff_sum = floatval($order_sum) - floatval($total_order_csv);
+        if (empty($dolar_price)) {
+          $battenCustomDolar = floatval(get_post_meta(1, 'BattenCustom-dolar', true));
+          $dolar_price = floatval($property_total) * $battenCustomDolar;
+        }
+        if (!$item_paid) {
+          $dolar_price = 0;
         }
 
+        // extra orders from the CSV count in the totals (they used to add 0)
+        $total_order = $total_order + floatval($dolar_price) * $item_data['quantity'];
+        $order_sum = $total_order;
+
+        $diff_sum = floatval($order_sum) - floatval($total_order_csv);
+
+        $diff_class_sum = 'neutral';
         if ($diff_sum < 0) {
           $diff_class_sum = 'negative';
         } elseif ($diff_sum > 0) {
@@ -1217,73 +1168,50 @@ $order_data = $order->get_data();
         }
 // if($a == $size ){  $order_sum = $total_order; }
 
-        $email_body .= '<tr id="' . $container_order . '-4" style="background-color: #7bdcb5">';
-        if (!empty($results)) {
-          $email_body .= '<td>LFR' . $order->get_order_number() . ' - ' . get_post_meta($order->get_id(), 'cart_name', true) . '</td>';
+        $email_body .= '<tr id="' . $order->get_id() . '-4" style="background-color: #7bdcb5">';
+        if ($is_repair) {
+          $email_body .= '<td>LFR' . $order->get_order_number() . ' - ' . esc_html(get_post_meta($order->get_id(), 'cart_name', true)) . '</td>';
         } else {
-          $email_body .= '<td>LF0' . $order->get_order_number() . ' - ' . get_post_meta($order->get_id(), 'cart_name', true) . '</td>';
+          $email_body .= '<td>LF0' . $order->get_order_number() . ' - ' . esc_html(get_post_meta($order->get_id(), 'cart_name', true)) . '</td>';
         }
         //$email_body .= '<td>LF0' . $order->get_order_number() . ' - ' . get_post_meta($order->get_id(), 'cart_name', true) . '</td>;
         $email_body .= '<td>' . $a . '</td>
                             <td>';
-        if (!empty($term_list[0]) && $term_list[0]->slug == 'pos') {
-          $email_body .= '' . get_the_title($product_id) . '';
+        if ($is_other_colour || (!empty($term_list[0]) && $term_list[0]->slug == 'pos')) {
+          $email_body .= esc_html(get_the_title($product_id));
         } else {
-          $email_body .= '' . $atributes[$property_material] . '';
+          $email_body .= esc_html($atributes[$property_material] ?? '');
         }
         $email_body .= '</td>
-                            <td>' . $property_width . '</td>
-                            <td>' . $property_height . '</td>
-                            <td>' . $property_depth . '</td>
+                            <td>' . esc_html($property_width) . '</td>
+                            <td>' . esc_html($property_height) . '</td>
+                            <td>' . esc_html($property_depth) . '</td>
                             <td>' . $item_quantity . '</td>
                             <td>m2</td>
                             <td>' . round(floatval($property_total), 3) * $item_quantity . '</td>
-                            <td>$' . dolarSum(str_replace(' ', '', $atributes[$property_material]) . '-dolar', $user_id) . '</td>';
-        if (!empty($results)) {
-          $email_body .= '<td>$ 0</td>
-                            <td class="csv-amount">$ 0</td>
-                            <td class="csv-diff ' . $diff_class . '">$ 0</td>
-                            <td>';
-        } else {
-          $email_body .= '<td>$' . round($dolar_price, 2) * $item_quantity . '</td>
-                            <td class="csv-amount">$' . ($csv_orders_array[$order->get_id()]['batten-' . $b] ?? '') . '</td>
-                            <td class="csv-diff ' . $diff_class . '">$' . number_format($diff_amount, 2, ',', '') . '</td>
-                            <td>';
-        }
+                            <td>$' . dolarSum(str_replace(' ', '', ($atributes[$property_material] ?? '')) . '-dolar', $user_id) . '</td>';
+        $email_body .= '<td>$' . round(floatval($dolar_price), 2) * $item_quantity . '</td>
+                          <td class="csv-amount">$' . ($csv_orders_array[$order->get_id()]['batten-' . $b] ?? '') . '</td>
+                          <td class="csv-diff ' . $diff_class . '">$' . number_format($diff_amount, 2, ',', '') . '</td>
+                          <td>';
 
 //                foreach ($frames as $frame) {
-//                    $email_body .= '' . $frame . ' - ' . get_post_meta(1, $frame . '-dolar', true) . '<br>';
+//                    $email_body .= esc_html($frame) . ' - ' . esc_html(get_post_meta(1, $frame . '-dolar', true)) . '<br>';
 //                }
         $email_body .= '</td>
                             <td>';
-        if (!empty($results)) {
-          if ($a == $size) {
-            $email_body .= '$ 0';
-          }
-          $email_body .= '</td>
-                            <td class="csv-total">';
-          if ($a == $size) {
-            $email_body .= '$ 0';
-          }
-          $email_body .= '</td>
-                        <td class="csv-diff-sum ' . $diff_class_sum . '">';
-          if ($a == $size) {
-            $email_body .= '$ 0';
-          }
-        } else {
-          if ($a == $size) {
-            $email_body .= '$ ' . $order_sum . '';
-          }
-          $email_body .= '</td>
-                            <td class="csv-total">';
-          if ($a == $size) {
-            $email_body .= '$ ' . number_format($total_order_csv, 2, ',', '') . '';
-          }
-          $email_body .= '</td>
-                        <td class="csv-diff-sum ' . $diff_class_sum . '">';
-          if ($a == $size) {
-            $email_body .= '$ ' . number_format($diff_sum, 2, ',', '') . '';
-          }
+        if ($a == $size) {
+          $email_body .= '$ ' . number_format($order_sum, 2, ',', '') . '';
+        }
+        $email_body .= '</td>
+                          <td class="csv-total">';
+        if ($a == $size) {
+          $email_body .= '$ ' . number_format($total_order_csv, 2, ',', '') . '';
+        }
+        $email_body .= '</td>
+                      <td class="csv-diff-sum ' . $diff_class_sum . '">';
+        if ($a == $size) {
+          $email_body .= '$ ' . number_format($diff_sum, 2, ',', '') . '';
         }
 
         $email_body .= '</td>
@@ -1300,56 +1228,56 @@ $order_data = $order->get_data();
         //$discount_custom = get_user_meta($user_id, 'discount_custom',true);
         $frames = array();
 
-        $sum = floatval($property_total) * floatval(get_post_meta(1, $atributes[$property_material] . '-dolar', true));
-        $basic = floatval($property_total) * floatval(get_post_meta(1, $atributes[$property_material] . '-dolar', true));
+        $sum = floatval($property_total) * floatval(get_post_meta(1, ($atributes[$property_material] ?? '') . '-dolar', true));
+        $basic = floatval($property_total) * floatval(get_post_meta(1, ($atributes[$property_material] ?? '') . '-dolar', true));
 
         // $sum = $property_total*100;
         // echo 'SUM 1: '.$sum.'<br>';
         // $basic = $property_total*100;
         // echo 'BASIC 1: '.$basic.'<br>';
         //style
-        $frames[] = $atributes[$property_frametype];
+        $frames[] = ($atributes[$property_frametype] ?? '');
         if ($property_frametype == 171) {
           //$sum = get_post_meta(1, 'P4028X-dolar', true) / 1;
           //echo 'SUM 10: '.$sum.'<br>';
           //echo 'BASIC 10: '.$basic.'<br>';
-          // $frames[] = $atributes[$property_frametype];
+          // $frames[] = ($atributes[$property_frametype] ?? '');
         }
         if ($property_frametype == 322) {
           //$sum = get_post_meta(1, 'P4008T-dolar', true) / 1;
           //echo 'SUM 10: '.$sum.'<br>';
           //echo 'BASIC 10: '.$basic.'<br>';
-          // $frames[] = $atributes[$property_frametype];
+          // $frames[] = ($atributes[$property_frametype] ?? '');
         }
         if ($property_frametype == 319) {
           //$sum = get_post_meta(1, 'P4008W-dolar', true) / 1;
           //echo 'SUM 10: '.$sum.'<br>';
           //echo 'BASIC 10: '.$basic.'<br>';
-          // $frames[] = $atributes[$property_frametype];
+          // $frames[] = ($atributes[$property_frametype] ?? '');
         }
         if (($property_style == 221) || ($property_style == 227) || ($property_style == 226) || ($property_style == 222) || ($property_style == 228)) {
           $sum = $sum + (floatval(get_post_meta(1, 'Solid-dolar', true)) * $basic) / 100;
           //echo 'SUM 2: '.$sum.'<br>';
           //echo 'BASIC 2: '.$basic.'<br>';
-          $frames[] = $atributes[$property_style];
+          $frames[] = ($atributes[$property_style] ?? '');
         }
         if ($property_style == 33) {
           $sum = floatval(get_post_meta(1, 'Shaped-dolar', true)) / 1;
           //echo 'SUM 3: '.$sum.'<br>';
           //echo 'BASIC 3: '.$basic.'<br>';
-          $frames[] = $atributes[$property_style];
+          $frames[] = ($atributes[$property_style] ?? '');
         }
         if ($property_style == 34) {
           $sum = floatval(get_post_meta(1, 'French_Door-dolar', true)) / 1;
           //echo 'SUM 3: '.$sum.'<br>';
           //echo 'BASIC 3: '.$basic.'<br>';
-          $frames[] = $atributes[$property_style];
+          $frames[] = ($atributes[$property_style] ?? '');
         }
         if ($property_style == 35) {
           $sum = floatval(get_post_meta(1, 'Tracked-dolar', true)) / 1;
           //echo 'SUM 4: '.$sum.'<br>';
           //echo 'BASIC 4: '.$basic.'<br>';
-          $frames[] = $atributes[$property_style];
+          $frames[] = ($atributes[$property_style] ?? '');
         }
         if (strlen($property_builtout) > 0 && !empty($property_builtout)) {
           $frdepth = ($framesType[$property_frametype] ?? 0);
@@ -1364,7 +1292,7 @@ $order_data = $order->get_data();
             $sum = $sum + (20 * $basic) / 100;
           }
           $frames[] = 'Buildout';
-          //  $frames[] = $atributes[$property_frametype];
+          //  $frames[] = ($atributes[$property_frametype] ?? '');
         }
 
         if ($property_frametype == 171) {
@@ -1472,7 +1400,7 @@ $order_data = $order->get_data();
           $sum = $sum + ($dolar_sum * $basic) / 100;
           //echo 'SUM 11: '.$sum.'<br>';
           //echo 'BASIC 11: '.$basic.'<br>';
-          $frames[] = $atributes[$property_shuttercolour];
+          $frames[] = ($atributes[$property_shuttercolour] ?? '');
         }
         if (!empty($property_ringpull) && $property_ringpull == 'Yes') {
           $dolar_sum = dolarSum('Ringpull-dolar', $user_id);
@@ -1505,36 +1433,20 @@ $order_data = $order->get_data();
 				--------------------------   END - Calcul Suma Dolari --------------------------
 				**********************************************************************  */
 
-        if (!empty($results)) {
-          if (empty($dolar_price)) {
-            $dolar_price = 0;
-          }
-
-          $total_order = $total_order + 0;
-          $order_sum = $total_order;
-
-          $total_order_csv = 0;
-          foreach (($csv_orders_array[$order->get_id()] ?? array()) as $csv_item) {
-            $total_order_csv = 0 + $total_order_csv;
-          }
-
-          $diff_sum = floatval($order_sum) - floatval($total_order_csv);
-        } else {
-          if (empty($dolar_price)) {
-            $dolar_price = $sum;
-          }
-
-          $total_order = $total_order + 0 * $item_data['quantity'];
-          $order_sum = $total_order;
-
-          $total_order_csv = 0;
-          foreach (($csv_orders_array[$order->get_id()] ?? array()) as $csv_item) {
-            $total_order_csv = floatval($csv_item) + floatval($total_order_csv);
-          }
-
-          $diff_sum = floatval($order_sum) - floatval($total_order_csv);
+        if (empty($dolar_price)) {
+          $dolar_price = $sum;
+        }
+        if (!$item_paid) {
+          $dolar_price = 0;
         }
 
+        // extra orders from the CSV count in the totals (they used to add 0)
+        $total_order = $total_order + floatval($dolar_price) * $item_data['quantity'];
+        $order_sum = $total_order;
+
+        $diff_sum = floatval($order_sum) - floatval($total_order_csv);
+
+        $diff_class_sum = 'neutral';
         if ($diff_sum < 0) {
           $diff_class_sum = 'negative';
         } elseif ($diff_sum > 0) {
@@ -1556,96 +1468,68 @@ $order_data = $order->get_data();
         }
 // if($a == $size ){  $order_sum = $total_order; }
         $email_body .= '<tr id="' . $order->get_id() . '-5" style="background-color: #7bdcb5">';
-        if (!empty($results)) {
-          $email_body .= '<td>LFR' . $order->get_order_number() . ' - ' . get_post_meta($order->get_id(), 'cart_name', true) . '</td>';
+        if ($is_repair) {
+          $email_body .= '<td>LFR' . $order->get_order_number() . ' - ' . esc_html(get_post_meta($order->get_id(), 'cart_name', true)) . '</td>';
         } else {
-          $email_body .= '<td>LF0' . $order->get_order_number() . ' - ' . get_post_meta($order->get_id(), 'cart_name', true) . '</td>';
+          $email_body .= '<td>LF0' . $order->get_order_number() . ' - ' . esc_html(get_post_meta($order->get_id(), 'cart_name', true)) . '</td>';
         }
 
         $email_body .= '<td>' . $a . '</td>
                             <td>';
-        if (!empty($term_list[0]) && $term_list[0]->slug == 'pos') {
-          $email_body .= '' . get_the_title($product_id) . '';
+        if ($is_other_colour || (!empty($term_list[0]) && $term_list[0]->slug == 'pos')) {
+          $email_body .= esc_html(get_the_title($product_id));
         } else {
-          $email_body .= '' . $atributes[$property_material] . '';
+          $email_body .= esc_html($atributes[$property_material] ?? '');
         }
         $email_body .= '</td>
-                            <td>' . $property_width . '</td>
-                            <td>' . $property_height . '</td>
-                            <td>' . $property_depth . '</td>
+                            <td>' . esc_html($property_width) . '</td>
+                            <td>' . esc_html($property_height) . '</td>
+                            <td>' . esc_html($property_depth) . '</td>
                             <td>' . $item_quantity . '</td>
                             <td>m2</td>
                             <td>' . round(floatval($property_total), 3) * $item_quantity . '</td>
-                            <td>$' . dolarSum(str_replace(' ', '', $atributes[$property_material]) . '-dolar', $user_id) . '</td>';
-        if (!empty($results)) {
-          $email_body .= '<td>$ 0</td>
-                            <td class="csv-amount">$ 0</td>
-                            <td class="csv-diff ' . $diff_class . '">$ 0</td>
-                            <td>';
-        } else {
-          $email_body .= '<td>$' . round($dolar_price, 2) * $item_quantity . '</td>
-                            <td class="csv-amount">$' . ($csv_orders_array[$order->get_id()][$k] ?? '') . '</td>
-                            <td class="csv-diff ' . $diff_class . '">$' . number_format($diff_amount, 2, ',', '') . '</td>
-                            <td>';
-        }
+                            <td>$' . dolarSum(str_replace(' ', '', ($atributes[$property_material] ?? '')) . '-dolar', $user_id) . '</td>';
+        $email_body .= '<td>$' . round(floatval($dolar_price), 2) * $item_quantity . '</td>
+                          <td class="csv-amount">$' . ($csv_orders_array[$order->get_id()][$k] ?? '') . '</td>
+                          <td class="csv-diff ' . $diff_class . '">$' . number_format($diff_amount, 2, ',', '') . '</td>
+                          <td>';
 
         foreach ($frames as $frame) {
-          $email_body .= '' . $frame . ' - ' . get_post_meta(1, $frame . '-dolar', true) . '<br>';
+          $email_body .= esc_html($frame) . ' - ' . esc_html(get_post_meta(1, $frame . '-dolar', true)) . '<br>';
         }
         $email_body .= '</td>
                             <td>';
 
-        if (!empty($results)) {
-          if ($a == $size) {
-            $email_body .= '$ 0';
-          }
-          $email_body .= '</td>
-                            <td class="csv-total">';
-          if ($a == $size) {
-            $email_body .= '$ 0';
-          }
-          $email_body .= '</td>
-                        <td class="csv-diff-sum ' . $diff_class_sum . '">';
-          if ($a == $size) {
-
-            $email_body .= '$0';
-          }
-        } else {
-          if ($a == $size) {
-            $email_body .= '$ ' . number_format($order_sum, 2, '.', ',') . '';
-            if ($company === 'Lifetime Shutters') {
-            }
-          }
-          $email_body .= '</td>
-                            <td class="csv-total">';
-          if ($a == $size) {
-            $email_body .= '$ ' . number_format($total_order_csv, 2, ',', '') . '';
-            if ($company === 'Lifetime Shutters') {
-            }
-          }
-          $email_body .= '</td>
-                        <td class="csv-diff-sum ' . $diff_class_sum . '">';
-          if ($a == $size) {
-
-            $email_body .= '$ ' . number_format($diff_sum, 2, ',', '') . '';
-          }
+        if ($a == $size) {
+          $email_body .= '$ ' . number_format($order_sum, 2, ',', '') . '';
         }
+        $email_body .= '</td>
+                          <td class="csv-total">';
+        if ($a == $size) {
+          $email_body .= '$ ' . number_format($total_order_csv, 2, ',', '') . '';
+        }
+        $email_body .= '</td>
+                      <td class="csv-diff-sum ' . $diff_class_sum . '">';
+        if ($a == $size) {
 
-        if ($company === 'Lifetime Shutters') {
-          $lifetime_orders['total_dolar'] += $order_sum;
-          $lifetime_orders['csv_total_dolar'] += $total_order_csv;
-        } else {
-          $customers_orders['total_dolar'] += $order_sum;
-          $customers_orders['csv_total_dolar'] += $total_order_csv;
+          $email_body .= '$ ' . number_format($diff_sum, 2, ',', '') . '';
         }
 
         $email_body .= '</td>
                         </tr>';
       }
     }
-    if (empty($results)) {
-      $payment_order = $payment_order + $total_order;
-      $payment_order_csv = $payment_order_csv + $total_order_csv;
+    // once per order; extra orders from the CSV count too
+    $order_csv_once = isset($csv_counted[$order->get_id()]) ? 0 : $total_order_csv;
+    $csv_counted[$order->get_id()] = true;
+    $payment_order = $payment_order + $total_order;
+    $payment_order_csv = $payment_order_csv + $order_csv_once;
+    if ($company === 'Lifetime Shutters') {
+      $lifetime_orders['total_dolar'] += $total_order;
+      $lifetime_orders['csv_total_dolar'] += $order_csv_once;
+    } else {
+      $customers_orders['total_dolar'] += $total_order;
+      $customers_orders['csv_total_dolar'] += $order_csv_once;
     }
     //$payment_order = $payment_order + $total_order;
   }
@@ -1702,17 +1586,6 @@ $email_body .= '
 
 <?php
 
-function dolarSum($name_prop, $user_id)
-{
-  $result = 0;
-  if (!empty(get_user_meta($user_id, $name_prop, true)) || (get_user_meta($user_id, $name_prop, true) > 0)) {
-    $result = get_user_meta($user_id, $name_prop, true);
-  } else {
-    $result = get_post_meta(1, $name_prop, true);
-  }
-  // PHP 8: meta gol ('') in aritmetica = TypeError; numeric ramane neschimbat (si la afisare), restul ca pe PHP 7 (0 / prefix numeric)
-  return is_numeric($result) ? $result : floatval($result);
-}
 
 
 ?>

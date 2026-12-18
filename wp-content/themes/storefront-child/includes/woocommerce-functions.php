@@ -148,11 +148,10 @@ function my_custom_checkout_field($checkout)
 add_action('woocommerce_checkout_update_order_meta', 'my_custom_checkout_field_update_order_meta');
 function my_custom_checkout_field_update_order_meta($order_id)
 {
-	if ($_POST['my_field_name']) {
-		update_post_meta($order_id, 'cart_name', $_POST['my_field_name']);
-		if (empty($_POST['my_field_name'])) {
-			update_post_meta($order_id, 'cart_name', 'NO NAME PROVIDED !!!');
-		}
+	if (!empty($_POST['my_field_name'])) {
+		// plain text only: the name is printed in wp-admin pages (container prices, orders).
+		// No wp_unslash(): update_post_meta() unslashes the value itself.
+		update_post_meta($order_id, 'cart_name', sanitize_text_field($_POST['my_field_name']));
 	}
 	if ($_POST['cart_id']) {
 		update_post_meta($order_id, 'cart_id', esc_attr($_POST['cart_id']));

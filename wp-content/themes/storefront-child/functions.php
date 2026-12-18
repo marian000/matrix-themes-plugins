@@ -438,7 +438,7 @@ function deliveries_save_menu_meta_box($post_id)
 		//if is container get all orders and set deliveries date
 		if (get_post_type($post_id) == 'shop_order') {
 			//if is true
-			update_post_meta($post_id, 'cart_name', $_POST['order_ref']);
+			update_post_meta($post_id, 'cart_name', sanitize_text_field($_POST['order_ref']));
 		}
 	}
 

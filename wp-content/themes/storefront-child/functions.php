@@ -326,6 +326,65 @@ function ticket_template_chooser($template)
 add_filter('template_include', 'ticket_template_chooser');
 
 /*
+ * Tickets list (wp-admin/edit.php?post_type=stgh_ticket): the Contact column shows the
+ * contact's display name (for dealers the company, e.g. "CSAB Limited") instead of first +
+ * last name. Catchers Helpdesk prints that cell in Stg_Helpdesk_TicketList::columnsContent()
+ * (and columnsContentExcerpt() in excerpt mode) at priority 10 through
+ * stgh_crm_get_user_full_name(), which is also used in emails, so the plugin is left as it
+ * is: its output for the two Contact columns is buffered and replaced. The column keys stay
+ * the same, so the plugin CSS (.column-stgh_ticket-contact) and screen options still apply.
+ */
+function matrix_stgh_contact_columns()
+{
+	return array('stgh_ticket-contact', 'stgh_ticket-contact-excerpt');
+}
+
+function matrix_stgh_contact_display_name($user)
+{
+	if ($user->display_name !== '') {
+		return $user->display_name;
+	}
+	return trim($user->first_name . ' ' . $user->last_name);
+}
+
+add_action('manage_stgh_ticket_posts_custom_column', 'matrix_stgh_contact_column_start', 9, 2);
+function matrix_stgh_contact_column_start($column, $post_id)
+{
+	if (in_array($column, matrix_stgh_contact_columns(), true)) {
+		ob_start();
+	}
+}
+
+add_action('manage_stgh_ticket_posts_custom_column', 'matrix_stgh_contact_column_end', 11, 2);
+function matrix_stgh_contact_column_end($column, $post_id)
+{
+	if (!in_array($column, matrix_stgh_contact_columns(), true)) {
+		return;
+	}
+	ob_end_clean();
+
+	if ($column === 'stgh_ticket-contact') {
+		// Same contact as the plugin: the ticket's _stgh_contact meta.
+		$user = get_userdata((int) get_post_meta($post_id, '_stgh_contact', true));
+		if ($user) {
+			echo get_avatar($user->user_email, '32') . '<div class="contact-info"><span class="user-name">' .
+				esc_html(matrix_stgh_contact_display_name($user)) . '</span></div>';
+		}
+		return;
+	}
+
+	// Excerpt mode: the plugin links the ticket author to the contact page.
+	$author_id = (int) get_post_field('post_author', $post_id);
+	$user = get_userdata($author_id);
+	if ($user) {
+		$name = esc_html(matrix_stgh_contact_display_name($user));
+		echo function_exists('stgh_link_to_contact')
+			? '<a href="' . esc_url(stgh_link_to_contact($author_id)) . '">' . $name . '</a>'
+			: $name;
+	}
+}
+
+/*
  * OLD ORDERS REPAIRED
  * */
 

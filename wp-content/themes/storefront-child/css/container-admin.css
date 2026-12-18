@@ -1,0 +1,313 @@
+/*
+ * Container edit screen (post type "container"): Container Orders and Container Orders Prices tables, CSV boxes.
+ * Enqueued only on post.php / post-new.php for containers (functions.php, custom_matrix_scripts_admin).
+ * Plan: docs/container-edit-page-redesign-plan.md
+ */
+
+/* ---------- Table viewport: bounded height, sticky header and totals, own horizontal scroll ---------- */
+
+.post-type-container .matrix-ctable-wrap {
+	max-height: calc(100vh - 180px);
+	overflow: auto;
+	background: #fff;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+}
+
+.post-type-container .matrix-ctable-wrap:focus {
+	outline: 2px solid #2271b1;
+	outline-offset: 1px;
+}
+
+.post-type-container .matrix-ctable {
+	width: 100%;
+	margin: 0;
+	border-collapse: separate;
+	border-spacing: 0;
+	font-size: 13px;
+	line-height: 1.4;
+	color: #1d2327;
+	font-variant-numeric: tabular-nums;
+}
+
+.post-type-container .matrix-ctable thead th {
+	position: sticky;
+	top: 0;
+	z-index: 2;
+	padding: 9px 10px;
+	background: #f6f7f7;
+	border-bottom: 1px solid #c3c4c7;
+	color: #1d2327;
+	font-weight: 600;
+	text-align: left;
+	white-space: nowrap;
+}
+
+.post-type-container .matrix-ctable tbody td {
+	padding: 7px 10px;
+	border-bottom: 1px solid #f0f0f1;
+	vertical-align: top;
+	background: #fff;
+}
+
+.post-type-container .matrix-ctable tbody tr:nth-child(even) td {
+	background: #fafafa;
+}
+
+.post-type-container .matrix-ctable tbody tr:hover td {
+	background: #f0f6fc;
+}
+
+/* Prices: one background per order (white / grey alternating by order, not by row), a line between orders,
+ * and the repeated order name dimmed after the order's first row. Classes from matrix_container_group_row_class(). */
+.post-type-container .matrix-ctable-prices tbody tr.matrix-group-odd td {
+	background: #fff;
+}
+
+.post-type-container .matrix-ctable-prices tbody tr.matrix-group-even td {
+	background: #f6f7f7;
+	border-bottom-color: #e2e4e7;
+}
+
+.post-type-container .matrix-ctable-prices tbody tr.matrix-group-start td {
+	border-top: 2px solid #c3c4c7;
+}
+
+.post-type-container .matrix-ctable-prices tbody tr.matrix-group-start:first-child td {
+	border-top: 0;
+}
+
+.post-type-container .matrix-ctable-prices tbody tr:not(.matrix-group-start) td:first-child {
+	color: #a7aaad;
+}
+
+.post-type-container .matrix-ctable-prices tbody tr:hover td {
+	background: #e5eff9;
+}
+
+.post-type-container .matrix-ctable a {
+	font-weight: 600;
+	text-decoration: none;
+}
+
+.post-type-container .matrix-ctable a:hover,
+.post-type-container .matrix-ctable a:focus {
+	text-decoration: underline;
+}
+
+/* ---------- Totals row ---------- */
+
+.post-type-container .matrix-ctable tfoot th,
+.post-type-container .matrix-ctable tfoot td {
+	position: sticky;
+	bottom: 0;
+	z-index: 2;
+	padding: 10px;
+	background: #f6f7f7;
+	border-top: 2px solid #c3c4c7;
+	color: #1d2327;
+	font-weight: 600;
+	text-align: left;
+	white-space: nowrap;
+}
+
+/* ---------- Numeric columns: right-aligned ---------- */
+
+/* Prices: No, Width, Height, Depth, Qty, SQM, Unit price, Amount, CSV amount, Diff, Order total, CSV total, Diff total */
+.post-type-container .matrix-ctable-prices th:nth-child(2),
+.post-type-container .matrix-ctable-prices td:nth-child(2),
+.post-type-container .matrix-ctable-prices th:nth-child(4),
+.post-type-container .matrix-ctable-prices td:nth-child(4),
+.post-type-container .matrix-ctable-prices th:nth-child(5),
+.post-type-container .matrix-ctable-prices td:nth-child(5),
+.post-type-container .matrix-ctable-prices th:nth-child(6),
+.post-type-container .matrix-ctable-prices td:nth-child(6),
+.post-type-container .matrix-ctable-prices th:nth-child(7),
+.post-type-container .matrix-ctable-prices td:nth-child(7),
+.post-type-container .matrix-ctable-prices th:nth-child(9),
+.post-type-container .matrix-ctable-prices td:nth-child(9),
+.post-type-container .matrix-ctable-prices th:nth-child(10),
+.post-type-container .matrix-ctable-prices td:nth-child(10),
+.post-type-container .matrix-ctable-prices th:nth-child(11),
+.post-type-container .matrix-ctable-prices td:nth-child(11),
+.post-type-container .matrix-ctable-prices th:nth-child(12),
+.post-type-container .matrix-ctable-prices td:nth-child(12),
+.post-type-container .matrix-ctable-prices th:nth-child(13),
+.post-type-container .matrix-ctable-prices td:nth-child(13),
+.post-type-container .matrix-ctable-prices th:nth-child(15),
+.post-type-container .matrix-ctable-prices td:nth-child(15),
+.post-type-container .matrix-ctable-prices th:nth-child(16),
+.post-type-container .matrix-ctable-prices td:nth-child(16),
+.post-type-container .matrix-ctable-prices th:nth-child(17),
+.post-type-container .matrix-ctable-prices td:nth-child(17) {
+	text-align: right;
+	white-space: nowrap;
+}
+
+/* Orders: SQM, CSV SQM, CSV Cartons, Diff SQM, Total $, Total £ */
+.post-type-container .matrix-ctable-orders th:nth-child(n+5),
+.post-type-container .matrix-ctable-orders td:nth-child(n+5) {
+	text-align: right;
+	white-space: nowrap;
+}
+
+.post-type-container .matrix-ctable-orders td:nth-child(3) {
+	color: #50575e;
+	white-space: nowrap;
+}
+
+/* Prices: 17 columns, denser than Orders so it fits the main column at 1366px */
+.post-type-container .matrix-ctable-prices {
+	font-size: 12px;
+}
+
+.post-type-container .matrix-ctable-prices thead th,
+.post-type-container .matrix-ctable-prices tbody td,
+.post-type-container .matrix-ctable-prices tfoot th,
+.post-type-container .matrix-ctable-prices tfoot td {
+	padding-left: 7px;
+	padding-right: 7px;
+}
+
+/* Prices: order column stays visible when the table scrolls sideways */
+.post-type-container .matrix-ctable-prices td:nth-child(1),
+.post-type-container .matrix-ctable-prices th:nth-child(1) {
+	position: sticky;
+	left: 0;
+	z-index: 1;
+	min-width: 140px;
+	max-width: 200px;
+	border-right: 1px solid #f0f0f1;
+}
+
+.post-type-container .matrix-ctable-prices thead th:nth-child(1),
+.post-type-container .matrix-ctable-prices tfoot th:nth-child(1) {
+	z-index: 3;
+}
+
+.post-type-container .matrix-ctable-prices td:nth-child(8) {
+	color: #50575e;
+}
+
+.post-type-container .matrix-ctable-prices td:nth-child(14) {
+	min-width: 150px;
+	color: #50575e;
+	font-size: 11px;
+}
+
+/* ---------- Differences: same colours as before the redesign ----------
+ * Green when the site is above the CSV (positive), red when below (negative), no colour at 0.
+ * The class comes from the sign of the computed difference, as before (views set negative / positive / neutral).
+ */
+
+.post-type-container .matrix-ctable tbody td.csv-diff.positive:not(.diff-nocsv),
+.post-type-container .matrix-ctable tbody td.csv-diff-sum.positive:not(.diff-nocsv) {
+	background: #c6ffb3;
+	color: #1d2327;
+}
+
+.post-type-container .matrix-ctable tbody td.csv-diff.negative:not(.diff-nocsv),
+.post-type-container .matrix-ctable tbody td.csv-diff-sum.negative:not(.diff-nocsv) {
+	background: #ffb3b3;
+	color: #1d2327;
+}
+
+/* Nothing to compare with (no CSV line): not a discrepancy, no colour */
+.post-type-container .matrix-ctable tbody td.diff-nocsv {
+	color: #8c8f94;
+}
+
+.post-type-container .matrix-no-csv,
+.post-type-container .matrix-muted {
+	color: #8c8f94;
+	font-weight: 400;
+}
+
+/* ---------- Rows found in the CSV but not allocated to the container ---------- */
+
+.post-type-container .matrix-ctable tbody tr.matrix-row-extra td {
+	background: #7bdcb5;
+}
+
+.post-type-container .matrix-badge {
+	display: inline-block;
+	margin-left: 4px;
+	padding: 0 6px;
+	border-radius: 3px;
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 18px;
+	white-space: nowrap;
+	vertical-align: 1px;
+}
+
+.post-type-container .matrix-badge-extra {
+	color: #135e96;
+	background: #fff;
+	border: 1px solid #72aee6;
+}
+
+/* ---------- Order status badges (WooCommerce style) ---------- */
+
+.post-type-container .matrix-status {
+	display: inline-block;
+	padding: 0 8px;
+	border-radius: 4px;
+	font-size: 12px;
+	font-weight: 500;
+	line-height: 22px;
+	white-space: nowrap;
+	color: #50575e;
+	background: #f0f0f1;
+}
+
+.post-type-container .matrix-status-processing {
+	color: #2c4700;
+	background: #c6e1c6;
+}
+
+.post-type-container .matrix-status-inproduction {
+	color: #0a4b78;
+	background: #d6e6f5;
+}
+
+.post-type-container .matrix-status-on-hold {
+	color: #573b00;
+	background: #f8dda7;
+}
+
+.post-type-container .matrix-status-completed {
+	color: #003d66;
+	background: #c8d7e1;
+}
+
+.post-type-container .matrix-status-cancelled,
+.post-type-container .matrix-status-failed {
+	color: #570000;
+	background: #eba3a3;
+}
+
+/* ---------- CSV boxes ---------- */
+
+.post-type-container .matrix-csv-actions {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	margin-top: 6px;
+}
+
+/* ---------- Print: whole tables, no scroll region, no sticky parts ---------- */
+
+@media print {
+	.post-type-container .matrix-ctable-wrap {
+		max-height: none;
+		overflow: visible;
+		border: 0;
+	}
+
+	.post-type-container .matrix-ctable thead th,
+	.post-type-container .matrix-ctable tfoot th,
+	.post-type-container .matrix-ctable tfoot td {
+		position: static;
+	}
+}

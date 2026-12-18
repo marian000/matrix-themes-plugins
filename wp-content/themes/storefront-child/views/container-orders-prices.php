@@ -21,26 +21,27 @@ $csv_matrix_orders = array();
 $framesType = function_exists('horeka_get_frames_type_map') ? horeka_get_frames_type_map() : array();
 
 $email_body = '
-<table id="example" style="width:100%; display:table;" class="table table-striped">
+<table id="container-prices-table" class="matrix-ctable matrix-ctable-prices">
+        <caption class="screen-reader-text">Container orders prices: site amounts compared with the invoice CSV</caption>
         <thead>
             <tr>
-                <th>Order number</th>
-                <th>NO</th>
-                <th>material</th>
-                <th>width</th>
-                <th>height</th>
-                <th>depth</th>
-                <th>qty</th>
-                <th>unit</th>
-                <th>sqm</th>
-                <th>unit price</th>
-                <th>amount</th>
-                <th>csv amount</th>
-                <th>diff csv</th>
-                <th>Frame</th>
-                <th>total</th>
-                <th>csv total</th>
-                <th>diff csv total</th>
+                <th scope="col">Order</th>
+                <th scope="col">No.</th>
+                <th scope="col">Material</th>
+                <th scope="col">Width</th>
+                <th scope="col">Height</th>
+                <th scope="col">Depth</th>
+                <th scope="col">Qty</th>
+                <th scope="col">Unit</th>
+                <th scope="col">SQM</th>
+                <th scope="col">Unit price</th>
+                <th scope="col">Amount</th>
+                <th scope="col">CSV amount</th>
+                <th scope="col">Diff</th>
+                <th scope="col">Frame</th>
+                <th scope="col">Order total</th>
+                <th scope="col">CSV total</th>
+                <th scope="col">Diff total</th>
             </tr>
         </thead>
         <tbody>';
@@ -300,7 +301,7 @@ if ($container_orders) {
             }
 // if($a == $size ){  $order_sum = $total_order; }
 
-            $email_body .= '<tr id="' . $container_order . '-1">';
+            $email_body .= '<tr id="' . $container_order . '-1" class="' . matrix_container_group_row_class($container_order) . '">';
             if (get_post_type($container_order) == 'order_repair') {
               $email_body .= '<td>LFR' . $order->get_order_number() . ' - ' . esc_html(get_post_meta($order->get_id(), 'cart_name', true)) . '</td>';
             } else {
@@ -325,8 +326,8 @@ if ($container_orders) {
 
             // repair: $dolar_price is already 0 for an item under warranty
             $email_body .= '<td>$' . round(floatval($dolar_price), 2) * $item_quantity . '</td>
-                            <td class="csv-amount">$' . ($csv_orders_array[$order->get_id()]['batten-' . $b] ?? '') . '</td>
-                            <td class="csv-diff ' . $diff_class . '">$' . number_format($diff_amount, 2, ',', '') . '</td>
+                            <td class="csv-amount">' . matrix_container_csv_amount($csv_orders_array[$order->get_id()]['batten-' . $b] ?? null) . '</td>
+                            <td class="csv-diff ' . $diff_class . ' ' . matrix_container_diff_class($diff_amount, matrix_container_has_csv($csv_orders_array[$order->get_id()]['batten-' . $b] ?? null)) . '">' . matrix_container_diff_money($diff_amount, matrix_container_has_csv($csv_orders_array[$order->get_id()]['batten-' . $b] ?? null)) . '</td>
                             <td>';
 
 //                foreach ($frames as $frame) {
@@ -335,17 +336,17 @@ if ($container_orders) {
             $email_body .= '</td>
                             <td>';
             if ($a == $size) {
-              $email_body .= '$ ' . number_format($order_sum, 2, ',', '') . '';
+              $email_body .= matrix_container_money($order_sum);
             }
             $email_body .= '</td>
                             <td class="csv-total">';
             if ($a == $size) {
-              $email_body .= '$ ' . number_format($total_order_csv, 2, ',', '') . '';
+              $email_body .= (matrix_container_has_csv($csv_orders_array[$order->get_id()] ?? null) ? matrix_container_money($total_order_csv) : '<span class="matrix-no-csv">No CSV</span>');
             }
             $email_body .= '</td>
-                        <td class="csv-diff-sum ' . $diff_class_sum . '">';
+                        <td class="csv-diff-sum ' . $diff_class_sum . ' ' . matrix_container_diff_class($diff_sum, matrix_container_has_csv($csv_orders_array[$order->get_id()] ?? null)) . '">';
             if ($a == $size) {
-              $email_body .= '$ ' . number_format($diff_sum, 2, ',', '') . '';
+              $email_body .= matrix_container_diff_money($diff_sum, matrix_container_has_csv($csv_orders_array[$order->get_id()] ?? null));
             }
             $email_body .= '</td>
                         </tr>';
@@ -354,6 +355,7 @@ if ($container_orders) {
             if (!empty($property_nr_sections)) {
               $a++;
               $indiv_amount_csv = 0;
+              $indiv_has_csv = false; // display only: a section of this item has a CSV line
               $nr_sections = intval($property_nr_sections);
 
               // 1) USD price of each section, used only when the item has no stored dolar_price
@@ -504,6 +506,9 @@ if ($container_orders) {
                 $frames = $section_frames[$sec];
 
                 $indiv_amount_csv = $indiv_amount_csv + floatval($csv_orders_array[$order->get_id()][$k] ?? 0);
+                if (matrix_container_has_csv($csv_orders_array[$order->get_id()][$k] ?? null)) {
+                  $indiv_has_csv = true;
+                }
 
                 $diff_sum = floatval($order_sum) - floatval($total_order_csv);
                 $diff_class_sum = 'neutral';
@@ -530,7 +535,7 @@ if ($container_orders) {
                   $diff_class = 'neutral';
                 }
 // if($a == $size ){  $order_sum = $total_order; }
-                $email_body .= '<tr id="' . $container_order . '-2">';
+                $email_body .= '<tr id="' . $container_order . '-2" class="' . matrix_container_group_row_class($container_order) . '">';
                 if (get_post_type($container_order) == 'order_repair') {
                   $email_body .= '<td>LFR' . $order->get_order_number() . ' - ' . esc_html(get_post_meta($order->get_id(), 'cart_name', true)) . '</td>';
                 } else {
@@ -556,13 +561,13 @@ if ($container_orders) {
                 // repair: $dolar_price is already 0 for an item under warranty
                 if ($property_nr_sections == $sec) {
                   $email_body .= '<td>$' . round(floatval($dolar_price), 2) * $item_quantity . '</td>
-                            <td class="csv-amount">$' . $indiv_amount_csv . '</td>
-                            <td class="csv-diff ' . $diff_class . '">$' . number_format($diff_amount, 2, ',', '') . '</td>
+                            <td class="csv-amount">' . ($indiv_has_csv ? '$' . $indiv_amount_csv : matrix_container_csv_amount(null)) . '</td>
+                            <td class="csv-diff ' . $diff_class . ' ' . matrix_container_diff_class($diff_amount, $indiv_has_csv) . '">' . matrix_container_diff_money($diff_amount, $indiv_has_csv) . '</td>
                             <td>';
                 } else {
                   $email_body .= '<td>$0</td>
                             <td class="csv-amount">$0</td>
-                            <td class="csv-diff ' . $diff_class . '">$' . number_format($diff_amount, 2, ',', '') . '</td>
+                            <td class="csv-diff ' . $diff_class . ' ' . matrix_container_diff_severity($diff_amount) . '">' . matrix_container_money($diff_amount, true) . '</td>
                             <td>';
                 }
                 foreach ($frames as $frame) {
@@ -572,18 +577,18 @@ if ($container_orders) {
                             <td>';
 
                 if ($a == $size && $property_nr_sections == $sec) {
-                  $email_body .= '$ ' . number_format($order_sum, 2, ',', '') . '';
+                  $email_body .= matrix_container_money($order_sum);
                 }
                 $email_body .= '</td>
                             <td class="csv-total">';
                 if ($a == $size && $property_nr_sections == $sec) {
-                  $email_body .= '$ ' . number_format($total_order_csv, 2, ',', '') . '';
+                  $email_body .= (matrix_container_has_csv($csv_orders_array[$order->get_id()] ?? null) ? matrix_container_money($total_order_csv) : '<span class="matrix-no-csv">No CSV</span>');
                 }
                 $email_body .= '</td>
-                        <td class="csv-diff-sum ' . $diff_class_sum . '">';
+                        <td class="csv-diff-sum ' . $diff_class_sum . ' ' . matrix_container_diff_class($diff_sum, matrix_container_has_csv($csv_orders_array[$order->get_id()] ?? null)) . '">';
                 if ($a == $size && $property_nr_sections == $sec) {
 
-                  $email_body .= '$ ' . number_format($diff_sum, 2, ',', '') . '';
+                  $email_body .= matrix_container_diff_money($diff_sum, matrix_container_has_csv($csv_orders_array[$order->get_id()] ?? null));
                 }
                 $email_body .= '</td>
                         </tr>';
@@ -859,7 +864,7 @@ if ($container_orders) {
                 $diff_class = 'neutral';
               }
 // if($a == $size ){  $order_sum = $total_order; }
-              $email_body .= '<tr id="' . $container_order . '-3">';
+              $email_body .= '<tr id="' . $container_order . '-3" class="' . matrix_container_group_row_class($container_order) . '">';
               if (get_post_type($container_order) == 'order_repair') {
                 $email_body .= '<td>LFR' . $order->get_order_number() . ' - ' . esc_html(get_post_meta($order->get_id(), 'cart_name', true)) . '</td>';
               } else {
@@ -884,8 +889,8 @@ if ($container_orders) {
 
               // repair: $dolar_price is already 0 for an item under warranty
               $email_body .= '<td>$' . round(floatval($dolar_price), 2) * $item_quantity . '</td>
-                            <td class="csv-amount">$' . ($csv_orders_array[$order->get_id()][$k] ?? '') . '</td>
-                            <td class="csv-diff ' . $diff_class . '">$' . number_format($diff_amount, 2, ',', '') . '</td>
+                            <td class="csv-amount">' . matrix_container_csv_amount($csv_orders_array[$order->get_id()][$k] ?? null) . '</td>
+                            <td class="csv-diff ' . $diff_class . ' ' . matrix_container_diff_class($diff_amount, matrix_container_has_csv($csv_orders_array[$order->get_id()][$k] ?? null)) . '">' . matrix_container_diff_money($diff_amount, matrix_container_has_csv($csv_orders_array[$order->get_id()][$k] ?? null)) . '</td>
                             <td>';
               foreach ($frames as $frame) {
                 $email_body .= esc_html($frame) . ' - ' . esc_html(get_post_meta(1, $frame . '-dolar', true)) . '<br>';
@@ -893,18 +898,18 @@ if ($container_orders) {
               $email_body .= '</td>
                             <td>';
               if ($a == $size) {
-                $email_body .= '$ ' . number_format($order_sum, 2, ',', '') . '';
+                $email_body .= matrix_container_money($order_sum);
               }
               $email_body .= '</td>
                             <td class="csv-total">';
               if ($a == $size) {
-                $email_body .= '$ ' . number_format($total_order_csv, 2, ',', '') . '';
+                $email_body .= (matrix_container_has_csv($csv_orders_array[$order->get_id()] ?? null) ? matrix_container_money($total_order_csv) : '<span class="matrix-no-csv">No CSV</span>');
               }
               $email_body .= '</td>
-                        <td class="csv-diff-sum ' . $diff_class_sum . '">';
+                        <td class="csv-diff-sum ' . $diff_class_sum . ' ' . matrix_container_diff_class($diff_sum, matrix_container_has_csv($csv_orders_array[$order->get_id()] ?? null)) . '">';
               if ($a == $size) {
 
-                $email_body .= '$ ' . number_format($diff_sum, 2, ',', '') . '';
+                $email_body .= matrix_container_diff_money($diff_sum, matrix_container_has_csv($csv_orders_array[$order->get_id()] ?? null));
               }
               $email_body .= '</td>
                         </tr>';
@@ -1168,11 +1173,11 @@ $company = $order->get_billing_company();
         }
 // if($a == $size ){  $order_sum = $total_order; }
 
-        $email_body .= '<tr id="' . $order->get_id() . '-4" style="background-color: #7bdcb5">';
+        $email_body .= '<tr id="' . $order->get_id() . '-4" class="matrix-row-extra ' . matrix_container_group_row_class('extra-' . $order->get_id()) . '">';
         if ($is_repair) {
-          $email_body .= '<td>LFR' . $order->get_order_number() . ' - ' . esc_html(get_post_meta($order->get_id(), 'cart_name', true)) . '</td>';
+          $email_body .= '<td>LFR' . $order->get_order_number() . ' - ' . esc_html(get_post_meta($order->get_id(), 'cart_name', true)) . ' <span class="matrix-badge matrix-badge-extra">Not in container</span>' . '</td>';
         } else {
-          $email_body .= '<td>LF0' . $order->get_order_number() . ' - ' . esc_html(get_post_meta($order->get_id(), 'cart_name', true)) . '</td>';
+          $email_body .= '<td>LF0' . $order->get_order_number() . ' - ' . esc_html(get_post_meta($order->get_id(), 'cart_name', true)) . ' <span class="matrix-badge matrix-badge-extra">Not in container</span>' . '</td>';
         }
         //$email_body .= '<td>LF0' . $order->get_order_number() . ' - ' . get_post_meta($order->get_id(), 'cart_name', true) . '</td>;
         $email_body .= '<td>' . $a . '</td>
@@ -1191,8 +1196,8 @@ $company = $order->get_billing_company();
                             <td>' . round(floatval($property_total), 3) * $item_quantity . '</td>
                             <td>$' . dolarSum(str_replace(' ', '', ($atributes[$property_material] ?? '')) . '-dolar', $user_id) . '</td>';
         $email_body .= '<td>$' . round(floatval($dolar_price), 2) * $item_quantity . '</td>
-                          <td class="csv-amount">$' . ($csv_orders_array[$order->get_id()]['batten-' . $b] ?? '') . '</td>
-                          <td class="csv-diff ' . $diff_class . '">$' . number_format($diff_amount, 2, ',', '') . '</td>
+                          <td class="csv-amount">' . matrix_container_csv_amount($csv_orders_array[$order->get_id()]['batten-' . $b] ?? null) . '</td>
+                          <td class="csv-diff ' . $diff_class . ' ' . matrix_container_diff_class($diff_amount, matrix_container_has_csv($csv_orders_array[$order->get_id()]['batten-' . $b] ?? null)) . '">' . matrix_container_diff_money($diff_amount, matrix_container_has_csv($csv_orders_array[$order->get_id()]['batten-' . $b] ?? null)) . '</td>
                           <td>';
 
 //                foreach ($frames as $frame) {
@@ -1201,17 +1206,17 @@ $company = $order->get_billing_company();
         $email_body .= '</td>
                             <td>';
         if ($a == $size) {
-          $email_body .= '$ ' . number_format($order_sum, 2, ',', '') . '';
+          $email_body .= matrix_container_money($order_sum);
         }
         $email_body .= '</td>
                           <td class="csv-total">';
         if ($a == $size) {
-          $email_body .= '$ ' . number_format($total_order_csv, 2, ',', '') . '';
+          $email_body .= (matrix_container_has_csv($csv_orders_array[$order->get_id()] ?? null) ? matrix_container_money($total_order_csv) : '<span class="matrix-no-csv">No CSV</span>');
         }
         $email_body .= '</td>
-                      <td class="csv-diff-sum ' . $diff_class_sum . '">';
+                      <td class="csv-diff-sum ' . $diff_class_sum . ' ' . matrix_container_diff_class($diff_sum, matrix_container_has_csv($csv_orders_array[$order->get_id()] ?? null)) . '">';
         if ($a == $size) {
-          $email_body .= '$ ' . number_format($diff_sum, 2, ',', '') . '';
+          $email_body .= matrix_container_diff_money($diff_sum, matrix_container_has_csv($csv_orders_array[$order->get_id()] ?? null));
         }
 
         $email_body .= '</td>
@@ -1467,11 +1472,11 @@ $company = $order->get_billing_company();
           $diff_class = 'neutral';
         }
 // if($a == $size ){  $order_sum = $total_order; }
-        $email_body .= '<tr id="' . $order->get_id() . '-5" style="background-color: #7bdcb5">';
+        $email_body .= '<tr id="' . $order->get_id() . '-5" class="matrix-row-extra ' . matrix_container_group_row_class('extra-' . $order->get_id()) . '">';
         if ($is_repair) {
-          $email_body .= '<td>LFR' . $order->get_order_number() . ' - ' . esc_html(get_post_meta($order->get_id(), 'cart_name', true)) . '</td>';
+          $email_body .= '<td>LFR' . $order->get_order_number() . ' - ' . esc_html(get_post_meta($order->get_id(), 'cart_name', true)) . ' <span class="matrix-badge matrix-badge-extra">Not in container</span>' . '</td>';
         } else {
-          $email_body .= '<td>LF0' . $order->get_order_number() . ' - ' . esc_html(get_post_meta($order->get_id(), 'cart_name', true)) . '</td>';
+          $email_body .= '<td>LF0' . $order->get_order_number() . ' - ' . esc_html(get_post_meta($order->get_id(), 'cart_name', true)) . ' <span class="matrix-badge matrix-badge-extra">Not in container</span>' . '</td>';
         }
 
         $email_body .= '<td>' . $a . '</td>
@@ -1490,8 +1495,8 @@ $company = $order->get_billing_company();
                             <td>' . round(floatval($property_total), 3) * $item_quantity . '</td>
                             <td>$' . dolarSum(str_replace(' ', '', ($atributes[$property_material] ?? '')) . '-dolar', $user_id) . '</td>';
         $email_body .= '<td>$' . round(floatval($dolar_price), 2) * $item_quantity . '</td>
-                          <td class="csv-amount">$' . ($csv_orders_array[$order->get_id()][$k] ?? '') . '</td>
-                          <td class="csv-diff ' . $diff_class . '">$' . number_format($diff_amount, 2, ',', '') . '</td>
+                          <td class="csv-amount">' . matrix_container_csv_amount($csv_orders_array[$order->get_id()][$k] ?? null) . '</td>
+                          <td class="csv-diff ' . $diff_class . ' ' . matrix_container_diff_class($diff_amount, matrix_container_has_csv($csv_orders_array[$order->get_id()][$k] ?? null)) . '">' . matrix_container_diff_money($diff_amount, matrix_container_has_csv($csv_orders_array[$order->get_id()][$k] ?? null)) . '</td>
                           <td>';
 
         foreach ($frames as $frame) {
@@ -1501,18 +1506,18 @@ $company = $order->get_billing_company();
                             <td>';
 
         if ($a == $size) {
-          $email_body .= '$ ' . number_format($order_sum, 2, ',', '') . '';
+          $email_body .= matrix_container_money($order_sum);
         }
         $email_body .= '</td>
                           <td class="csv-total">';
         if ($a == $size) {
-          $email_body .= '$ ' . number_format($total_order_csv, 2, ',', '') . '';
+          $email_body .= (matrix_container_has_csv($csv_orders_array[$order->get_id()] ?? null) ? matrix_container_money($total_order_csv) : '<span class="matrix-no-csv">No CSV</span>');
         }
         $email_body .= '</td>
-                      <td class="csv-diff-sum ' . $diff_class_sum . '">';
+                      <td class="csv-diff-sum ' . $diff_class_sum . ' ' . matrix_container_diff_class($diff_sum, matrix_container_has_csv($csv_orders_array[$order->get_id()] ?? null)) . '">';
         if ($a == $size) {
 
-          $email_body .= '$ ' . number_format($diff_sum, 2, ',', '') . '';
+          $email_body .= matrix_container_diff_money($diff_sum, matrix_container_has_csv($csv_orders_array[$order->get_id()] ?? null));
         }
 
         $email_body .= '</td>
@@ -1539,50 +1544,23 @@ update_post_meta(get_the_id(), 'lifetime_orders_invoice', $lifetime_orders);
 update_post_meta(get_the_id(), 'customers_orders_invoice', $customers_orders);
 
 $email_body .= '
-    <tr style="background-color:yellow;">
-        <td>
-        <strong>Full Payment</strong>
-        </td>
-        <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
-        <td><strong>$' . round($payment_order, 2) . '</strong></td><td><strong>$' . round($payment_order_csv, 2) . ' - CSV</strong></td><td></td>
-    </tr>
     </tbody>
+    <tfoot>
+    <tr class="matrix-total-row">
+        <th scope="row">Full Payment</th>
+        <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
+        <td>' . matrix_container_money($payment_order) . '</td><td>' . (empty($csv_orders_array) ? '<span class="matrix-no-csv">No CSV</span>' : matrix_container_money($payment_order_csv) . ' <span class="matrix-muted">CSV</span>') . '</td><td></td>
+    </tr>
+    </tfoot>
 </table>';
 //  print_r($csv_orders_array);
 ?>
 
-<div class="show_tabble">
+<div class="matrix-ctable-wrap" tabindex="0" role="region" aria-label="Container orders prices">
   <?php echo $email_body; ?>
 </div>
 
-<style>
-  #example {
-    overflow: auto;
-    width: auto;
-    display: block;
-  }
-
-  #woocommerce-order-items,
-  #postcustom {
-    display: none;
-  }
-
-  #items-order td {
-    min-width: 15%;
-  }
-
-  td.csv-diff.negative, td.csv-diff-sum.negative {
-    background-color: #ffb3b3;
-  }
-
-  td.csv-diff.positive, td.csv-diff-sum.positive {
-    background-color: #c6ffb3;
-  }
-
-  td.csv-diff.neutral, td.csv-diff-sum.neutral {
-    background-color: transparent;
-  }
-</style>
+<?php // styles: css/container-admin.css (enqueued on the container edit screen) ?>
 
 <?php
 

@@ -140,6 +140,13 @@ function custom_matrix_scripts_admin($hook)
 
 	wp_enqueue_script('bootstrap5-js', 'https://cdn.jsdelivr.net/npm/bootstrap@5.3.0-alpha1/dist/js/bootstrap.bundle.min.js');
 
+	// Container edit screen: tables, differences and CSV boxes (docs/container-edit-page-redesign-plan.md)
+	global $typenow;
+	if (($hook === 'post.php' || $hook === 'post-new.php') && $typenow === 'container') {
+		$container_css = get_stylesheet_directory() . '/css/container-admin.css';
+		wp_enqueue_style('matrix-container-admin', get_stylesheet_directory_uri() . '/css/container-admin.css', array('bootstrap5-style'), file_exists($container_css) ? filemtime($container_css) : null);
+	}
+
 	// Only enqueue on the 'order_repair' post type admin page
 	global $typenow;
 	if ($typenow == 'order_repair') {
@@ -162,6 +169,7 @@ include_once(get_stylesheet_directory() . '/includes/woocommerce-functions.php')
 include_once(get_stylesheet_directory() . '/includes/login_redirects.php');
 include_once(get_stylesheet_directory() . '/includes/multicart-limit.php');
 include_once(get_stylesheet_directory() . '/includes/add-meta-boxes.php');
+include_once(get_stylesheet_directory() . '/includes/container-display.php');
 include_once(get_stylesheet_directory() . '/includes/material-pricing-keys.php');
 include_once(get_stylesheet_directory() . '/includes/pricing-meta-keys.php');
 include_once(get_stylesheet_directory() . '/includes/user-functions.php');

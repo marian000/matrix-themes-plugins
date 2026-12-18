@@ -265,6 +265,7 @@ function csv_oder_deliveries_render($meta_id)
 		'message_id'  => 'csv-orders-message',
 		'endpoint'    => '/wp-content/themes/storefront-child/ajax/csv-container-compare.php',
 		'reload_read' => false,
+		'reset_confirm' => 'Reset the packing list CSV? The uploaded file link and the figures read from it are removed; upload the file again to compare.',
 	));
 }
 
@@ -280,6 +281,7 @@ function csv_invoice_deliveries_render($meta_id)
 		'message_id'  => 'csv-invoice-message',
 		'endpoint'    => '/wp-content/themes/storefront-child/ajax/csv-container-compare-invoice.php',
 		'reload_read' => true,
+		'reset_confirm' => 'Reset the invoice CSV? The uploaded file link is removed. The figures already read stay until a new invoice file is uploaded and read.',
 	));
 }
 
@@ -289,7 +291,7 @@ function csv_invoice_deliveries_render($meta_id)
  * The endpoint reads the file path from the container meta; a failed request is shown in the box.
  *
  * @param int   $container_id Container post ID.
- * @param array $args         label, meta_key, file_input, read_id, reset_id, message_id, endpoint, reload_read.
+ * @param array $args         label, meta_key, file_input, read_id, reset_id, message_id, endpoint, reload_read, reset_confirm.
  */
 function matrix_container_csv_box_render($container_id, $args)
 {
@@ -298,8 +300,10 @@ function matrix_container_csv_box_render($container_id, $args)
 	echo '<label style="width:150px; display:inline-block;">' . $args['label'] . '</label>';
 	if ($csv_path != '') {
 		echo '<p style="word-break:break-all;margin:4px 0;">' . esc_html(basename($csv_path)) . '</p>';
-		echo '<button id="' . esc_attr($args['read_id']) . '" class="btn btn-primary">Read CSV</button> ';
-		echo '<button id="' . esc_attr($args['reset_id']) . '" class="btn btn-primary">Reset CSV</button>';
+		echo '<div class="matrix-csv-actions">';
+		echo '<button type="button" id="' . esc_attr($args['read_id']) . '" class="button button-primary">Read CSV</button> ';
+		echo '<button type="button" id="' . esc_attr($args['reset_id']) . '" class="button-link button-link-delete">Reset CSV</button>';
+		echo '</div>';
 	} else {
 		echo '<input type="file" name="' . esc_attr($args['file_input']) . '" accept=".csv">';
 	}
@@ -315,6 +319,7 @@ function matrix_container_csv_box_render($container_id, $args)
 				'reset'       => '#' . $args['reset_id'],
 				'message'     => '#' . $args['message_id'],
 				'reload_read' => (bool) $args['reload_read'],
+				'reset_confirm' => isset($args['reset_confirm']) ? $args['reset_confirm'] : '',
 			)); ?>;
 
 			function showMessage(text, isError) {
@@ -356,6 +361,9 @@ function matrix_container_csv_box_render($container_id, $args)
 
 			$(cfg.reset).on('click', function (e) {
 				e.preventDefault();
+				if (cfg.reset_confirm && !window.confirm(cfg.reset_confirm)) {
+					return;
+				}
 				send({ container_id_reset: cfg.container }, true);
 			});
 		});

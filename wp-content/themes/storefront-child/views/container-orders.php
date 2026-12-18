@@ -1,5 +1,3 @@
-<!-- Latest compiled and minified CSS -->
-<link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/css/bootstrap.min.css">
 <?php
 /*
  * "Container Orders" meta box on the container edit screen.
@@ -202,155 +200,99 @@ if (isset($csv_orders_array['']) || isset($csv_orders_array_repair[''])) {
 $sum_dolar_conatainer = 0;
 $sum_conatainer = 0;
 ?>
-<div class="clearfix"></div>
-<div class="row container-order">
-    <div class="col-md-12">
-        <table id="example"
-               style="width:100%; display:table;"
-               class="table table-striped">
-            <thead>
-            <tr>
-                <th>
-                    Order
-                </th>
-                <th>
-                    Order
-                    Ref
-                </th>
-                <th>
-                    Date
-                </th>
-                <th>
-                    Status
-                </th>
-                <th>
-                    SQM
-                </th>
-                <th>
-                    CSV SQM
-                </th>
-                <th>
-                    CSV CARTONS
-                </th>
-                <th>
-                    Diff SQM
-                </th>
-                <th>
-                    Total
-                    $
-                </th>
-                <?php if (!current_user_can('china_admin')) { ?>
-                    <th>
-                        Total
-                    </th>
-                <?php } ?>
-
-            </tr>
-            </thead>
-            <tbody>
-
-            <?php
-            foreach ($rows as $row) {
-                $order = $row['order'];
-                $totals = $order ? matrix_container_orders_row_totals($order, $row['repair_id']) : array('sqm' => 0, 'usd' => 0, 'gbp' => 0);
-                $sum_dolar_conatainer += $totals['usd'];
-                $sum_conatainer += $totals['gbp'];
-
-                // CSV read but the order is not in it: compare with 0 (the factory did not list it); no CSV yet: no comparison
-                $diff_sqm = null;
-                if ($row['csv_sqm'] !== null) {
-                    // str_replace: containers read before 2026-12-18 hold "1,234.50"
-                    $diff_sqm = round($totals['sqm'], 2) - round(floatval(str_replace(',', '', $row['csv_sqm'])), 2);
-                } elseif ($csv_read) {
-                    $diff_sqm = round($totals['sqm'], 2);
-                }
-                $diff_class = 'neutral';
-                if ($diff_sqm !== null && round($diff_sqm, 2) < 0) {
-                    $diff_class = 'negative';
-                } elseif ($diff_sqm !== null && round($diff_sqm, 2) > 0) {
-                    $diff_class = 'positive';
-                }
-
-                $date_modified = $order ? $order->get_date_modified() : null;
-                ?>
-                <tr<?php echo $row['extra'] ? ' style="background-color: #7bdcb5"' : ''; ?>>
-                    <td>
-                        <?php if ($row['link']) { ?>
-                            <a href="<?php echo esc_url(admin_url('post.php?post=' . (int) $row['link'] . '&action=edit')); ?>"><?php echo esc_html($row['label']); ?></a>
-                        <?php } else { ?>
-                            <?php echo esc_html($row['label']); ?>
-                        <?php } ?>
-                    </td>
-                    <td><?php echo $order ? esc_html(get_post_meta($order->get_id(), 'cart_name', true)) : ''; ?></td>
-                    <td><?php echo $date_modified ? esc_html($date_modified->date('Y-m-d H:i:s')) : ''; ?></td>
-                    <td><?php echo $order ? esc_html($order->get_status()) : ''; ?></td>
-                    <td><?php echo $order ? number_format($totals['sqm'], 2) : ''; ?></td>
-                    <td><?php echo $row['csv_sqm'] !== null ? esc_html($row['csv_sqm']) : ''; ?></td>
-                    <td>
-                        <?php echo esc_html($row['csv_cartons']); ?>
-                    </td>
-                    <td class="csv-diff-sum <?php echo $diff_class; ?>"><?php
-                        echo $diff_sqm !== null && $order ? number_format($diff_sqm, 2) : '';
-                        ?>
-                    </td>
-                    <td>
-                        $<?php echo number_format($totals['usd'], 2); ?>
-                    </td>
-                    <?php if (!current_user_can('china_admin')) { ?>
-                        <td>
-                            £<?php echo number_format($totals['gbp'], 2); ?></td>
-                    <?php } ?>
-                </tr>
-                <?php
-            }
-            ?>
-
-            </tbody>
-            <tfoot style="background-color:yellow;">
-            <th>
-                <!--                    Order-->
-            </th>
-            <th>
-                <!--                    Order-->
-                <!--                    Ref-->
-            </th>
-            <th>
-                <!--                    Date-->
-            </th>
-            <th>
-                <!--                    Status-->
-            </th>
-            <th>
-                <!--                    SQM-->
-            </th>
-            <th>
-                <!--                    CSV SQM-->
-            </th>
-            <th>
-                <!--                    CSV CARTONS-->
-            </th>
-            <th>
-                <!--                    Diff SQM-->
-            </th>
-            <th>
-                <?php echo '$' . number_format($sum_dolar_conatainer, 2); ?>
-            </th>
+<div class="matrix-ctable-wrap" tabindex="0" role="region" aria-label="Container orders">
+    <table id="container-orders-table" class="matrix-ctable matrix-ctable-orders">
+        <caption class="screen-reader-text">Container orders compared with the packing list CSV</caption>
+        <thead>
+        <tr>
+            <th scope="col">Order</th>
+            <th scope="col">Order Ref</th>
+            <th scope="col">Date</th>
+            <th scope="col">Status</th>
+            <th scope="col">SQM</th>
+            <th scope="col">CSV SQM</th>
+            <th scope="col">CSV Cartons</th>
+            <th scope="col">Diff SQM</th>
+            <th scope="col">Total $</th>
             <?php if (!current_user_can('china_admin')) { ?>
-                <th>
-                    <?php echo '£' . number_format($sum_conatainer, 2); ?>
-                </th>
+                <th scope="col">Total £</th>
             <?php } ?>
+        </tr>
+        </thead>
+        <tbody>
 
-            </tfoot>
-        </table>
-        <hr>
-    </div>
+        <?php
+        foreach ($rows as $row) {
+            $order = $row['order'];
+            $totals = $order ? matrix_container_orders_row_totals($order, $row['repair_id']) : array('sqm' => 0, 'usd' => 0, 'gbp' => 0);
+            $sum_dolar_conatainer += $totals['usd'];
+            $sum_conatainer += $totals['gbp'];
+
+            // CSV read but the order is not in it: compare with 0 (the factory did not list it); no CSV yet: no comparison
+            $diff_sqm = null;
+            if ($row['csv_sqm'] !== null) {
+                // str_replace: containers read before 2026-12-18 hold "1,234.50"
+                $diff_sqm = round($totals['sqm'], 2) - round(floatval(str_replace(',', '', $row['csv_sqm'])), 2);
+            } elseif ($csv_read) {
+                $diff_sqm = round($totals['sqm'], 2);
+            }
+            $diff_class = 'neutral';
+            if ($diff_sqm !== null && round($diff_sqm, 2) < 0) {
+                $diff_class = 'negative';
+            } elseif ($diff_sqm !== null && round($diff_sqm, 2) > 0) {
+                $diff_class = 'positive';
+            }
+            if ($diff_sqm !== null && $order) {
+                $diff_class .= ' ' . matrix_container_diff_severity($diff_sqm, 'sqm');
+            }
+
+            $date_modified = $order ? $order->get_date_modified() : null;
+            ?>
+            <tr<?php echo $row['extra'] ? ' class="matrix-row-extra"' : ''; ?>>
+                <td>
+                    <?php if ($row['link']) { ?>
+                        <a href="<?php echo esc_url(admin_url('post.php?post=' . (int) $row['link'] . '&action=edit')); ?>"><?php echo esc_html($row['label']); ?></a>
+                    <?php } else { ?>
+                        <?php echo esc_html($row['label']); ?>
+                    <?php } ?>
+                    <?php if ($row['extra']) { ?>
+                        <span class="matrix-badge matrix-badge-extra">Not in container</span>
+                    <?php } ?>
+                </td>
+                <td><?php echo $order ? esc_html(get_post_meta($order->get_id(), 'cart_name', true)) : ''; ?></td>
+                <td><?php echo $date_modified ? esc_html($date_modified->date('Y-m-d H:i:s')) : ''; ?></td>
+                <td><?php echo $order ? matrix_container_status_badge($order->get_status()) : ''; ?></td>
+                <td><?php echo $order ? number_format($totals['sqm'], 2) : ''; ?></td>
+                <td><?php echo $row['csv_sqm'] !== null ? esc_html($row['csv_sqm']) : '<span class="matrix-no-csv">&mdash;</span>'; ?></td>
+                <td><?php echo esc_html($row['csv_cartons']); ?></td>
+                <td class="csv-diff-sum <?php echo esc_attr($diff_class); ?>"><?php
+                    echo $diff_sqm !== null && $order ? matrix_container_signed_number($diff_sqm) : '';
+                    ?></td>
+                <td><?php echo matrix_container_money($totals['usd']); ?></td>
+                <?php if (!current_user_can('china_admin')) { ?>
+                    <td>£<?php echo number_format($totals['gbp'], 2); ?></td>
+                <?php } ?>
+            </tr>
+            <?php
+        }
+        ?>
+
+        </tbody>
+        <tfoot>
+        <tr class="matrix-total-row">
+            <th scope="row">Total</th>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td></td>
+            <td><?php echo matrix_container_money($sum_dolar_conatainer); ?></td>
+            <?php if (!current_user_can('china_admin')) { ?>
+                <td><?php echo '£' . number_format($sum_conatainer, 2); ?></td>
+            <?php } ?>
+        </tr>
+        </tfoot>
+    </table>
 </div>
-
-<div class="clearfix"></div>
-
-<style>
-    .row.container-order {
-        margin-bottom: 50px;
-    }
-</style>

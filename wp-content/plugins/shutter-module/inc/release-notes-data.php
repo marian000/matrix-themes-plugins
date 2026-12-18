@@ -33,7 +33,7 @@ if ( ! function_exists( 'shutter_release_notes_data' ) ) {
 			array(
 				'date'    => '2026-12-18',
 				'title'   => 'Faster pages and old files removed',
-				'summary' => 'The product forms open faster, every page does less work in the background, dealer contact details on the map are protected, Silk White is available on more forms, and unused old files are gone.',
+				'summary' => 'The product forms open faster, every page does less work in the background, dealer contact details on the map are protected, Silk White is available on more forms, the Tickets list shows company names, and unused old files are gone.',
 				'items'   => array(
 					array(
 						'type' => 'fix',
@@ -50,6 +50,10 @@ if ( ! function_exists( 'shutter_release_notes_data' ) ) {
 					array(
 						'type' => 'fix',
 						'text' => 'Silk White is now in the Hinge Colour list on Shutter & Blackout Blind and Individual Bay, for the same materials as on Add Shutter.',
+					),
+					array(
+						'type' => 'change',
+						'text' => 'In the Tickets list, the Contact column shows the account\'s display name (for dealers usually the company name) instead of the person\'s first and last name. Emails and the ticket page are unchanged.',
 					),
 					array(
 						'type' => 'change',

@@ -8,6 +8,22 @@ All notable changes to the Shutter Module plugin are documented here.
 
 ### Fixed
 
+- **Tablet app priced buildout differently from the configurator for three frame types** (`API/add-new-shutter-api.php`)
+  - The API kept its own copy of the frame depth map, without 289 (P4023B, 60 mm), 319 (P4008W, 100 mm) and
+    420 (4108C, 76 mm). Those frames counted as 0 mm, so the standard Buildout rate applied where the configurator
+    applies the deep 20% (depth + buildout over 100 mm): 289 with a buildout of 41-100 mm, 319 with any buildout,
+    420 with 25-100 mm. The API now reads `horeka_get_frames_type_map()`, the configurator's map, so tablet prices
+    for these items go up to match. A frame missing from the map counts as 0 without the "Undefined array key"
+    warning; the buildout is read as whole millimetres (`intval`), as the calculator does.
+  - `shutter-module.php` now loads `includes/pricing-maps.php` before the API, so the map is available on every
+    request (REST, the theme). The configurator AJAX files still `require_once` it; nothing is loaded twice.
+- **XLS import to cart** (`ajax/ajax-shutter-xls.php`): same change. Its copy was identical to the configurator's,
+  so prices are unchanged; the warning for frame types missing from the map (290, 291, 353, 462) is gone.
+- **Pricing baseline test** (`tests/pricing-baseline.php`): keeps its own copy of the map but now lists any frame
+  whose depth differs from `horeka_get_frames_type_map()` (CLI and browser output).
+- Frame types offered in the configurator but missing from the map, so priced at 0 mm depth: 290 (4011B),
+  291 (U-Channel), 353 (4008T), 462 (P4008R). Their depths need confirming by the factory. Analysis:
+  `docs/frame-type-depth-map-analysis.md`.
 - **Configurator pages load about 1.7 s faster** (`templates/prod-1-all.php`, `templates/prod-individual.php`)
   - Both templates loaded `canvas-demo/static/js/literallycanvas.js`, which does not exist. The 404 goes through
     WordPress (about 1.6 s on live) and the tag is a synchronous script in the page, so the page stopped rendering

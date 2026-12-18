@@ -1,7 +1,8 @@
 <?php
 $csv_matrix_orders = array();
 
-$framesType = array(323 => 46, 321 => 51, 330 => 72, 318 => 60, 322 => 87, 319 => 100, 331 => 51, 320 => 46, 325 => 46, 326 => 46, 327 => 46, 328 => 46, 324 => 46, 329 => 46, 307 => 64, 310 => 64, 313 => 77, 333 => 60, 306 => 51, 309 => 64, 312 => 77, 305 => 46, 308 => 64, 311 => 77, 332 => 60, 142 => 46, 314 => 46, 315 => 46, 316 => 46, 317 => 46, 300 => 50, 302 => 50, 301 => 50);
+// Frame depth map from the shutter-module plugin (includes/pricing-maps.php), the same one the configurator prices with.
+$framesType = function_exists('horeka_get_frames_type_map') ? horeka_get_frames_type_map() : array();
 
 $email_body = '
 <table id="example" style="width:100%; display:table;" class="table table-striped">
@@ -406,15 +407,14 @@ if ($container_orders) {
                 }
                 if (strlen($property_builtout) > 0 && !empty($property_builtout)) {
                   $frdepth = ($framesType[$property_frametype] ?? 0);
-                  $sum_build_frame = $frdepth + floatval($property_frametype);
-                  if ($sum_build_frame < 100) {
+                  $sum_build_frame = $frdepth + intval($property_builtout);
+                  if ($sum_build_frame <= 100) {
                     if (!empty(get_user_meta($user_id, 'Buildout-dolar', true)) || (get_user_meta($user_id, 'Buildout-dolar', true) > 0)) {
                       $sum = $sum + (floatval(get_user_meta($user_id, 'Buildout-dolar', true)) * $basic) / 100;
                     } else {
                       $sum = $sum + (floatval(get_post_meta(1, 'Buildout-dolar', true)) * $basic) / 100;
                     }
-                  } elseif ($sum_build_frame >= 100) {
-                    get_post_meta($product_id, 'sum_build_frame', true);
+                  } else {
                     $sum = $sum + (20 * $basic) / 100;
                   }
                   $frames[] = 'Buildout';
@@ -666,15 +666,14 @@ if ($container_orders) {
               }
               if (strlen($property_builtout) > 0 && !empty($property_builtout)) {
                 $frdepth = ($framesType[$property_frametype] ?? 0);
-                $sum_build_frame = $frdepth + floatval($property_frametype);
-                if ($sum_build_frame < 100) {
+                $sum_build_frame = $frdepth + intval($property_builtout);
+                if ($sum_build_frame <= 100) {
                   if (!empty(get_user_meta($user_id, 'Buildout-dolar', true)) || (get_user_meta($user_id, 'Buildout-dolar', true) > 0)) {
                     $sum = $sum + (floatval(get_user_meta($user_id, 'Buildout-dolar', true)) * $basic) / 100;
                   } else {
                     $sum = $sum + (floatval(get_post_meta(1, 'Buildout-dolar', true)) * $basic) / 100;
                   }
-                } elseif ($sum_build_frame >= 100) {
-                  get_post_meta($product_id, 'sum_build_frame', true);
+                } else {
                   $sum = $sum + (20 * $basic) / 100;
                 }
                 $frames[] = 'Buildout';
@@ -1354,15 +1353,14 @@ $order_data = $order->get_data();
         }
         if (strlen($property_builtout) > 0 && !empty($property_builtout)) {
           $frdepth = ($framesType[$property_frametype] ?? 0);
-          $sum_build_frame = $frdepth + floatval($property_frametype);
-          if ($sum_build_frame < 100) {
+          $sum_build_frame = $frdepth + intval($property_builtout);
+          if ($sum_build_frame <= 100) {
             if (!empty(get_user_meta($user_id, 'Buildout-dolar', true)) || (get_user_meta($user_id, 'Buildout-dolar', true) > 0)) {
               $sum = $sum + (floatval(get_user_meta($user_id, 'Buildout-dolar', true)) * $basic) / 100;
             } else {
               $sum = $sum + (floatval(get_post_meta(1, 'Buildout-dolar', true)) * $basic) / 100;
             }
-          } elseif ($sum_build_frame >= 100) {
-            get_post_meta($product_id, 'sum_build_frame', true);
+          } else {
             $sum = $sum + (20 * $basic) / 100;
           }
           $frames[] = 'Buildout';

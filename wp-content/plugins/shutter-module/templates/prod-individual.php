@@ -392,8 +392,6 @@ if (!empty($_GET['id'])) {
 <script src="//cdnjs.cloudflare.com/ajax/libs/react/0.14.7/react-with-addons.js"></script>
 <script src="//cdnjs.cloudflare.com/ajax/libs/react/0.14.7/react-dom.js"></script>
 
-<!-- Literally Canvas -->
-<script src="/wp-content/themes/storefront-child/canvas-demo/static/js/literallycanvas.js"></script>
 
 
 <!-- you really ought to include react-dom, but for react 0.14 you don't strictly have to. -->

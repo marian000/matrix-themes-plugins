@@ -14,14 +14,45 @@ All notable changes to the Shutter Module plugin are documented here.
     until it returned. The tag is removed; Literally Canvas is still loaded from `canvas-demo/_js_libs/literallycanvas.js`
     a few lines below, as before.
 - **The shutter tables were checked on every request** (`shutter-module.php`)
+  - Side effect to keep: `upgrade.php` also loaded the admin includes on every request, and Catchers Helpdesk's
+    email import (WP-Cron `stgh_load_email_hook`) calls `post_exists()` from `wp-admin/includes/post.php`; that is
+    why the 2026-11-27 attempt was reverted on live. `shutter_helpdesk_load_post_exists()` now loads that file on
+    the hook at priority 1. Other admin-only functions used outside wp-admin by the active plugins load their files
+    themselves.
   - `shutter_table_attributes()`, `shutter_table_names()`, `shutter_table_property_values()` and
     `shutter_table_property_fields()` were hooked on `init`, so every page, AJAX and REST request loaded
     `wp-admin/includes/upgrade.php` and ran `dbDelta()` on four tables. They now run from `shutter_maybe_update_tables()`
     only when the `shutter_db_version` option differs from `SHUTTER_DB_VERSION` (once after this upload). Bump the
     constant when a `CREATE TABLE` changes.
+- **Two unused queries on the configurator page** (`templates/prod-1-all.php`)
+  - The `wc_multiple_shipping_addresses` user meta and the full WooCommerce session row were read (and unserialized)
+    on every load, and the cart list was sorted and counted; none of it was used. The current cart name is now read
+    directly from the cart list; an edit-mode loop over the cart that assigned an unused variable is gone. The other
+    templates (`prod-1.php`, `prod-2-all.php`, `prod-3*.php`, `prod-5*.php`, `prod-individual.php`, admin/edit variants)
+    still have the same unused queries.
 - **404s for the Select2 images** (`css/select2.png`, `css/select2x2.png`, `css/select2-spinner.gif`, new)
   - `css/application.css` uses them for Select2 boxes, but they were never in the plugin. Added the Select2 3.x images
     as shipped with WooCommerce.
+
+---
+
+## [2026-12-05]
+
+Silk White missing from Hinge Colour, `DOCS/blackout-hinge-colour-silk-white.md` (in the Matrix-live root).
+
+### Fixed
+
+- **Hinge Colour Silk White (464) missing on Shutter & Blackout Blind and Individual Bay**
+  (`js/product3-script-custom.js`, `js/product-script-individual.js`)
+  - Both scripts declare their own local `property_values` list, which hides the shared list in
+    `js/property-values.js`. Silk White had been added only to the shared list, so it showed on Add Shutter
+    (`prod1`) but not on the `prod3` and `prodIndividual` pages.
+  - Added the 464 entry right after White (90) in both local lists, with the same materials as
+    `property-values.js` (Green, Ecowood Plus, Biowood Plus, Biowood, Basswood Plus, Basswood, Ecowood; Earth 187
+    excluded). No server change: `ajax/atributes_array.php` already maps 464, and Silk White has no surcharge.
+  - Bumped script versions in `wpse_load_plugin_css()` (`shutter-module.php`): `product3-script-custom`
+    `1.6.5` → `1.6.6`, `product-script-individual` `1.6.6` → `1.6.7`. Deploy both scripts together with
+    `shutter-module.php`.
 
 ---
 

@@ -31,6 +31,33 @@ if ( ! function_exists( 'shutter_release_notes_data' ) ) {
 	function shutter_release_notes_data() {
 		return array(
 			array(
+				'date'    => '2026-12-18',
+				'title'   => 'Faster pages and old files removed',
+				'summary' => 'The product forms open faster, every page does less work in the background, dealer contact details on the map are protected, Silk White is available on more forms, and unused old files are gone.',
+				'items'   => array(
+					array(
+						'type' => 'fix',
+						'text' => 'Add Shutter (all materials) and Individual Bay open about 1.7 seconds faster: the page waited for a drawing file that did not exist before showing the form. Drawing works as before.',
+					),
+					array(
+						'type' => 'change',
+						'text' => 'Every page does less work in the background: the map is loaded only on Dealers On Map, the image upload only on Add Repair and on repair pages, and the page no longer asks the server again after loading to refresh a cart box that is never shown. On a phone, the cart count at the bottom of the screen updates when the next page opens.',
+					),
+					array(
+						'type' => 'fix',
+						'text' => 'Dealer names, phone numbers and postcodes used by Dealers On Map are now available only to the accounts that can open that page. Before, they could be requested without logging in.',
+					),
+					array(
+						'type' => 'fix',
+						'text' => 'Silk White is now in the Hinge Colour list on Shutter & Blackout Blind and Individual Bay, for the same materials as on Add Shutter.',
+					),
+					array(
+						'type' => 'change',
+						'text' => 'Old files that nothing used were removed, including old pages that could change product prices or delete products without logging in, unused PDF libraries and backup copies.',
+					),
+				),
+			),
+			array(
 				'date'    => '2026-12-14',
 				'title'   => 'Group reports and restricted accounts',
 				'summary' => 'The group report pages have a new layout, an account can be limited to the dealers of one group, dealer groups can be renamed, and the container prices box opens again.',

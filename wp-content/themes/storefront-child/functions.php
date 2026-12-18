@@ -1667,7 +1667,19 @@ function add_to_cart_app_order_handler()
 
 /* Afisare dealeri pe harta cu Google Maps >>>*/
 
+/**
+ * Who may see the Dealers On Map page and its data: administrators and emplimited.
+ */
+function matrix_can_view_dealers_map() {
+	return is_user_logged_in() && (current_user_can('administrator') || current_user_can('emplimited'));
+}
+
 function get_user_addresses() {
+    // Names, phones and postcodes of every user: only for the map page's users.
+    if (!matrix_can_view_dealers_map()) {
+        wp_send_json_error(array('message' => 'Forbidden'), 403);
+    }
+
     $users = get_users();
     $addresses = [];
 
@@ -1692,7 +1704,6 @@ function get_user_addresses() {
 
 
 add_action('wp_ajax_get_user_addresses', 'get_user_addresses');
-add_action('wp_ajax_nopriv_get_user_addresses', 'get_user_addresses');
 
 
 function get_lat_long($postcode)
@@ -1713,6 +1724,10 @@ function get_lat_long($postcode)
 
 function load_google_maps_script()
 {
+	// Only the Dealers On Map page uses Google Maps and js/th_map.js.
+	if (!is_page('show-dealers-on-map') || !matrix_can_view_dealers_map()) {
+		return;
+	}
 	?>
     <script src="https://maps.googleapis.com/maps/api/js?key=AIzaSyBPPeizcEJ5ZmoW9l6bS08xjme6BdJXGtw&libraries=marker"></script>
     <script>
@@ -1761,7 +1776,7 @@ add_action('admin_menu', 'dealers_on_map_page');
 function restrict_dealers_on_map_page()
 {
 	// Verifică dacă utilizatorul este autentificat și are rolul de administrator sau employee
-	if (is_page('show-dealers-on-map') && !current_user_can('administrator') && !current_user_can('emplimited')) {
+	if (is_page('show-dealers-on-map') && !matrix_can_view_dealers_map()) {
 		// Redirecționează utilizatorii neautorizați către o altă pagină sau afișează un mesaj de eroare
 		wp_redirect(home_url()); // Redirecționează către pagina principală
 		exit;

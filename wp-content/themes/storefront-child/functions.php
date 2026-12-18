@@ -72,16 +72,39 @@ function theme_enqueue_styles()
 	wp_enqueue_script('jquery-ui-min', get_stylesheet_directory_uri() . '/js/jquery-ui.min.js', array(), '1.7.0', true);
 
 	wp_enqueue_script('script-highcharts', get_stylesheet_directory_uri() . '/js/highcharts.js', array(), '6.1.0', true);
-	wp_enqueue_script('script-frontend-upload-imgs-repair', get_stylesheet_directory_uri() . '/js/frontend-repair.js', array(), '1.0.9', true);
-	wp_enqueue_script('repair-image-upload', get_stylesheet_directory_uri() . '/js/repair-image-upload.js', array('jquery'), '1.0.0', true);
-	wp_localize_script('repair-image-upload', 'repairUploadData', array(
-		'nonce'   => wp_create_nonce('repair_upload_image_nonce'),
-		'ajaxurl' => admin_url('admin-ajax.php'),
-	));
-	wp_enqueue_media();
+	// Repair image upload (wp.media and the repair upload scripts): only on the pages that have
+	// the upload form. The media library also runs a query on wp_posts and prints ~50 KB of
+	// templates, so it is not loaded on every page. The configurators load it themselves
+	// (shutter-module.php, wpse_load_plugin_css()).
+	if (is_page_template('template-addRepair.php') || is_singular('order_repair')) {
+		wp_enqueue_script('script-frontend-upload-imgs-repair', get_stylesheet_directory_uri() . '/js/frontend-repair.js', array(), '1.0.9', true);
+		wp_enqueue_script('repair-image-upload', get_stylesheet_directory_uri() . '/js/repair-image-upload.js', array('jquery'), '1.0.0', true);
+		wp_localize_script('repair-image-upload', 'repairUploadData', array(
+			'nonce'   => wp_create_nonce('repair_upload_image_nonce'),
+			'ajaxurl' => admin_url('admin-ajax.php'),
+		));
+		wp_enqueue_media();
+	}
+}
 
-	wp_register_script('mediaelement', plugins_url('wp-mediaelement.min.js', __FILE__), array('jquery'), '4.8.2', true);
-	wp_enqueue_script('mediaelement');
+/**
+ * WooCommerce cart fragments: Storefront enqueues wc-cart-fragments on every page, which
+ * fires a wc-ajax=get_refreshed_fragments request (a full WordPress request, ~1 s on live)
+ * to refresh the header mini cart. This theme hides that mini cart (#site-header-cart in
+ * style.css) and the handheld footer cart count is rendered on the server with each page;
+ * nothing in the theme or the plugins listens for fragment events.
+ */
+add_action('wp_enqueue_scripts', 'matrix_dequeue_cart_fragments', 100);
+function matrix_dequeue_cart_fragments()
+{
+	wp_dequeue_script('wc-cart-fragments');
+}
+
+// The Storefront header cart is hidden by style.css; do not render it.
+add_action('init', 'matrix_remove_storefront_header_cart');
+function matrix_remove_storefront_header_cart()
+{
+	remove_action('storefront_header', 'storefront_header_cart', 60);
 }
 
 

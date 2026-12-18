@@ -274,59 +274,7 @@
         });
     </script>
 <?php endif;
-    
-    $args = array(
-        'meta_key' => 'current_selected_group',
-        'meta_value' => 'SBG_group',
-        'meta_compare' => '=',
-    );
-    $users_cl = get_users($args);
-    
-    foreach ($users_cl as $user) {
-        $earth = get_user_meta($user->ID, 'Earth', true);
-        $supreme = get_user_meta($user->ID, 'Supreme', true);
-        $biowood = get_user_meta($user->ID, 'Biowood', true);
-        $green = get_user_meta($user->ID, 'Green', true);
-        $ecowood = get_user_meta($user->ID, 'Ecowood', true);
 
-//        if ($earth > 0 && !empty($earth)) {
-//            $earth_new = (($earth * 5) / 100) + $earth;
-//            update_user_meta($user->ID, 'Earth', number_format((float)$earth_new, 2, '.', ''));
-//        }
-//        if ($supreme > 0 && !empty($supreme)) {
-//            $supreme_new = (($supreme * 5) / 100) + $supreme;
-//            update_user_meta($user->ID, 'Supreme', number_format((float)$supreme_new, 2, '.', ''));
-//        }
-//        if ($biowood > 0 && !empty($biowood)) {
-//            $biowood_new = (($biowood * 5) / 100) + $biowood;
-//            update_user_meta($user->ID, 'Biowood', number_format((float)$biowood_new, 2, '.', ''));
-//        }
-//        if ($green > 0 && !empty($green)) {
-//            $green_new = (($green * 5) / 100) + $green;
-//            update_user_meta($user->ID, 'Green', number_format((float)$green_new, 2, '.', ''));
-//        }
-//        if ($ecowood > 0 && !empty($ecowood)) {
-//            $ecowood_new = (($ecowood * 5) / 100) + $ecowood;
-//            update_user_meta($user->ID, 'Ecowood', number_format((float)$ecowood_new, 2, '.', ''));
-//        }
-    }
-    
-    /*
-     * Get most recent order in date descending order.
-     */
-    //    $query = new WC_Order_Query( array(
-    //        'limit' => -1,
-    //        'orderby' => 'date',
-    //        'order' => 'DESC',
-    //        'return' => 'ids',
-    //    ) );
-    //    $orders = $query->get_orders();
-    //
-    //    foreach ( $orders as $order_id ){
-    //        update_post_meta($order_id, 'QB_invoice', true);
-    //    }
-
-    
     wp_footer();
     ?>
 

@@ -209,6 +209,22 @@ $framesType = array(
 	351 => 60, 319 => 100, 420 => 76,
 );
 
+// This copy must stay equal to the production map (includes/pricing-maps.php).
+// Any difference is listed in the output.
+$frames_map_mismatch = array();
+if ( ! function_exists( 'horeka_get_frames_type_map' ) ) {
+	$frames_map_mismatch['-'] = 'check skipped: horeka_get_frames_type_map() not loaded (plugin inactive?)';
+} else {
+	$frames_map_production = horeka_get_frames_type_map();
+	foreach ( $frames_map_production + $framesType as $fid => $unused ) {
+		$test_depth = isset( $framesType[ $fid ] ) ? $framesType[ $fid ] : 'missing';
+		$prod_depth = isset( $frames_map_production[ $fid ] ) ? $frames_map_production[ $fid ] : 'missing';
+		if ( $test_depth !== $prod_depth ) {
+			$frames_map_mismatch[ $fid ] = "test {$test_depth}, production {$prod_depth}";
+		}
+	}
+}
+
 // Material ID => meta key mapping
 $materials_map = array(
 	187 => 'Earth',
@@ -1831,6 +1847,14 @@ if ( $is_cli ) {
 	echo "  Mode: {$mode} | Date: " . date( 'Y-m-d H:i:s' ) . "\n";
 	echo "=================================================================\n\n";
 
+	if ( $frames_map_mismatch ) {
+		echo "FRAME DEPTH MAP MISMATCH (test copy vs includes/pricing-maps.php):\n";
+		foreach ( $frames_map_mismatch as $fid => $msg ) {
+			echo "  frame {$fid}: {$msg}\n";
+		}
+		echo "\n";
+	}
+
 	$current_group = '';
 	foreach ( $results as $r ) {
 		if ( $r['group'] !== $current_group ) {
@@ -2022,6 +2046,14 @@ foreach ( $results as $idx => $r ) :
 </details>
 
 <h2>Frame Type Depths</h2>
+<?php if ( $frames_map_mismatch ) : ?>
+<p style="color:#c00; font-weight:bold;">Frame depth map differs from includes/pricing-maps.php:</p>
+<ul>
+<?php foreach ( $frames_map_mismatch as $fid => $msg ) : ?>
+	<li><?php echo esc_html( "frame {$fid}: {$msg}" ); ?></li>
+<?php endforeach; ?>
+</ul>
+<?php endif; ?>
 <details>
 <summary>Click to expand</summary>
 <table class="rates-table">

@@ -13,6 +13,9 @@ if (!defined('ABSPATH')) {
 }
 
 
+// Frame depth map and other pricing maps, shared by the API, the XLS import and the theme.
+require_once plugin_dir_path(__FILE__) . 'includes/pricing-maps.php';
+
 // add api for add new shutter , tablet app
 require_once plugin_dir_path(__FILE__) . 'API/add-new-shutter-api.php';
 //

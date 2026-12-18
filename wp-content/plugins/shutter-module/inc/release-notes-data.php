@@ -33,7 +33,7 @@ if ( ! function_exists( 'shutter_release_notes_data' ) ) {
 			array(
 				'date'    => '2026-12-18',
 				'title'   => 'Faster pages and old files removed',
-				'summary' => 'The product forms open faster, every page does less work in the background, dealer contact details on the map are protected, Silk White is available on more forms, the Tickets list shows company names, and unused old files are gone.',
+				'summary' => 'The product forms open faster, every page does less work in the background, dealer contact details on the map are protected, Silk White is available on more forms, the Tickets list shows company names, buildout is priced the same way everywhere, and unused old files are gone.',
 				'items'   => array(
 					array(
 						'type' => 'fix',
@@ -50,6 +50,14 @@ if ( ! function_exists( 'shutter_release_notes_data' ) ) {
 					array(
 						'type' => 'fix',
 						'text' => 'Silk White is now in the Hinge Colour list on Shutter & Blackout Blind and Individual Bay, for the same materials as on Add Shutter.',
+					),
+					array(
+						'type' => 'fix',
+						'text' => 'Buildout on the tablet app is now priced like on the website for frames P4023B, P4008W and 4108C: when the frame depth plus the buildout is over 100 mm, the 20% deep buildout charge applies. Before, the app charged the standard buildout rate for these frames.',
+					),
+					array(
+						'type' => 'fix',
+						'text' => 'The Container Orders Prices box charged 20% deep buildout on every item with a buildout when it calculated a USD price. It now uses the same rule and frame depths as the website. Saved order prices are unchanged; only the differences shown for items without a saved USD price can change.',
 					),
 					array(
 						'type' => 'change',

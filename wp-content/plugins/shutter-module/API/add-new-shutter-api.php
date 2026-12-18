@@ -129,7 +129,7 @@ function matrix_handle_product_insert(WP_REST_Request $request)
 			in plus:	daca si $buildout + $frdepth =< 100 raman +10%
 					daca $buildout + $frdepth > 100 se adauga 20%
 			 */
-			$framesType = array(303 => 36, 323 => 46, 321 => 51, 330 => 72, 318 => 60, 322 => 87, 352 => 60, 331 => 51, 320 => 46, 325 => 46, 326 => 46, 327 => 46, 328 => 46, 324 => 46, 304 => 46, 329 => 49, 307 => 46, 310 => 64, 313 => 77, 333 => 60, 306 => 51, 309 => 64, 312 => 77, 305 => 46, 308 => 64, 311 => 77, 332 => 60, 142 => 36, 314 => 46, 315 => 46, 316 => 60, 317 => 60, 300 => 50, 302 => 50, 301 => 50, 351 => 60);
+			$framesType = horeka_get_frames_type_map(); // includes/pricing-maps.php, same map as the configurator
 
 			$user_id = get_current_user_id();
 			$dealer_id = get_user_meta($user_id, 'company_parent', true);
@@ -617,8 +617,8 @@ function matrix_handle_product_insert(WP_REST_Request $request)
 			}
 
 			if (strlen($products['property_builtout']) > 0 && !empty($products['property_builtout'])) {
-				$frdepth = $framesType[$products['property_frametype']];
-				$sum_build_frame = $frdepth + $products['property_builtout'];
+				$frdepth = $framesType[intval($products['property_frametype'])] ?? 0;
+				$sum_build_frame = $frdepth + intval($products['property_builtout']);
 				if ($sum_build_frame <= 100) {
 					if (get_user_meta($user_id, 'Buildout', true) !== '') {
 						$sum = $sum + (get_user_meta($user_id, 'Buildout', true) * $basic) / 100;
@@ -1312,8 +1312,8 @@ function matrix_handle_product_insert(WP_REST_Request $request)
 			}
 
 			if (strlen($products['property_builtout']) > 0 && !empty($products['property_builtout'])) {
-				$frdepth = $framesType[$products['property_frametype']];
-				$sum_build_frame = $frdepth + $products['property_builtout'];
+				$frdepth = $framesType[intval($products['property_frametype'])] ?? 0;
+				$sum_build_frame = $frdepth + intval($products['property_builtout']);
 				if ($sum_build_frame <= 100) {
 					$val = dolarSumApi('Buildout-dolar', $user_id);
 					if (!empty($val) || ($val > 0)) {

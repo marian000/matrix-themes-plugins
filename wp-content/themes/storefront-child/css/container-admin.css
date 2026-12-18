@@ -169,7 +169,7 @@
 	padding-right: 7px;
 }
 
-/* Prices: order column stays visible when the table scrolls sideways */
+/* Prices: order column stays visible when the table scrolls sideways (flat table, without JS) */
 .post-type-container .matrix-ctable-prices td:nth-child(1),
 .post-type-container .matrix-ctable-prices th:nth-child(1) {
 	position: sticky;
@@ -190,9 +190,29 @@
 }
 
 .post-type-container .matrix-ctable-prices td:nth-child(14) {
-	min-width: 150px;
+	width: 130px;
+	min-width: 130px;
 	color: #50575e;
 	font-size: 11px;
+}
+
+/* Prices: Material keeps a fixed width (long invoice labels wrap, the table does not grow);
+ * Width wraps the section widths of an Individual Bay ("595 / 535 / 1645") instead of widening the column */
+.post-type-container .matrix-ctable-prices td:nth-child(3) {
+	width: 96px;
+	min-width: 96px;
+}
+
+.post-type-container .matrix-ctable-prices td:nth-child(4) {
+	white-space: normal;
+}
+
+/* a note row (order not on the site, no items to compare) runs over the empty cells after it, on one line */
+.post-type-container .matrix-ctable-prices .matrix-cell-note {
+	display: block;
+	width: 0;
+	text-align: left;
+	white-space: nowrap;
 }
 
 /* ---------- Differences: same colours as before the redesign ----------
@@ -535,31 +555,18 @@
 	border-top: 0;
 }
 
-.post-type-container .matrix-group-toggle {
+.post-type-container .matrix-group-title {
 	display: inline-flex;
 	align-items: center;
 	gap: 8px;
-	padding: 0;
-	border: 0;
-	background: none;
 	color: #1d2327;
-	font: inherit;
-	text-align: left;
-	cursor: pointer;
 }
 
-.post-type-container .matrix-group-toggle .dashicons {
-	color: #646970;
-	transition: transform .15s ease;
-}
-
-.post-type-container tr.matrix-group-head.is-open .matrix-group-toggle .dashicons {
-	transform: rotate(90deg);
-}
-
-.post-type-container .matrix-group-toggle:focus-visible {
-	outline: 2px solid #2271b1;
-	outline-offset: 2px;
+/* Expand all / Collapse all: the current state is marked */
+.post-type-container .matrix-table-toolbar .mx-gp-ghost.is-active {
+	border-color: #2271b1;
+	background: #f0f6fc;
+	color: #2271b1;
 }
 
 .post-type-container .matrix-group-label {
@@ -611,13 +618,20 @@
 	line-height: 18px;
 }
 
-/* the order name is in the header: hide the repeated one on the item rows */
-.post-type-container .matrix-ctable-prices.matrix-grouped tbody tr:not(.matrix-group-head) td:first-child {
-	color: transparent;
+/* the order name is in the header: the Order column is hidden once grouped (js/container-admin.js) */
+.post-type-container .matrix-ctable-prices.matrix-grouped thead th:first-child,
+.post-type-container .matrix-ctable-prices.matrix-grouped tbody tr:not(.matrix-group-head) td:first-child,
+.post-type-container .matrix-ctable-prices.matrix-grouped tfoot th:first-child {
+	display: none;
 }
 
-.post-type-container .matrix-ctable-prices.matrix-grouped tbody tr:not(.matrix-group-head) td:first-child .matrix-badge {
-	display: none;
+.post-type-container .matrix-ctable-prices .matrix-total-label {
+	font-weight: 600;
+}
+
+/* above the next sticky footer cell, which would paint over the label */
+.post-type-container .matrix-ctable-prices tfoot td.matrix-total-label-cell {
+	z-index: 3;
 }
 
 /* ---------- Sidebar boxes ---------- */

@@ -55,8 +55,8 @@ $rows_html = '';
 /**
  * One table row: the order cell, 13 item cells, then the order totals (only on the order's last row).
  */
-$render_row = function ($group_key, $is_extra, $label_html, array $cells, $totals) {
-  $html = '<tr class="' . ($is_extra ? 'matrix-row-extra ' : '') . matrix_container_group_row_class($group_key) . '">';
+$render_row = function ($group_key, $is_extra, $label_html, array $cells, $totals, $attrs = '') {
+  $html = '<tr class="' . ($is_extra ? 'matrix-row-extra ' : '') . matrix_container_group_row_class($group_key) . '"' . $attrs . '>';
   $html .= '<td>' . $label_html . '</td>' . implode('', $cells);
   if ($totals) {
     $html .= '<td>' . $totals['site'] . '</td><td class="csv-total">' . $totals['csv'] . '</td>'
@@ -87,7 +87,7 @@ $diff_classes = function ($diff, $has_csv) {
  *                 ledger_key ("order ID|type", null for a reference not found on the site), note (rows without items).
  */
 $render_group = function (array $g) use (
-  $render_row, $diff_classes, $invoice_read,
+  $render_row, $diff_classes, $invoice_read, $invoice,
   &$rows_html, &$payment_order, &$payment_order_csv, &$missing_usd, &$lifetime_orders, &$customers_orders, &$csv_counted
 ) {
   $order = $g['order'];
@@ -96,11 +96,13 @@ $render_group = function (array $g) use (
   $rows = array();
   $site_total = 0.0;
   $incomplete = 0;
+  $count_site = 0;
 
   foreach ($g['items'] as $item) {
     if ($item['kind'] === 'pos') {
       continue; // POS: not shown, not counted (as in Container Orders)
     }
+    $count_site++;
     $has_csv = $item['csv'] !== null;
     // with an invoice read, only the items it lists belong to this shipment (an order can be split over containers)
     $counted = !$invoice_read || $has_csv;
@@ -170,7 +172,7 @@ $render_group = function (array $g) use (
 
   if (!$rows) {
     $rows[] = array(
-      '<td></td>', '<td colspan="1">' . $g['note'] . '</td>',
+      '<td></td>', '<td><span class="matrix-cell-note">' . $g['note'] . '</span></td>',
       '<td></td>', '<td></td>', '<td></td>', '<td></td>', '<td></td>', '<td></td>', '<td></td>', '<td></td>', '<td></td>', '<td></td>', '<td></td>',
     );
   }
@@ -200,9 +202,19 @@ $render_group = function (array $g) use (
     );
   }
 
+  // counts for the order header (js/container-admin.js): items of the order shown here (an Individual Bay once,
+  // battens included) and items of the order on the invoice (its numbered lines, one per NO, plus battens;
+  // accessories not counted); empty when unknown
+  if (!$order) {
+    $count_site = '';
+  }
+  // (not for an invoice read with the old reader: an order and its repair share one list of lines there)
+  $count_invoice = ($bucket !== null && isset($bucket['lines']) && empty($invoice['legacy'])) ? count($bucket['lines']) + count($bucket['battens'] ?? array()) : '';
+  $count_attrs = ' data-count-site="' . esc_attr($count_site) . '" data-count-invoice="' . esc_attr($count_invoice) . '"';
+
   $last = count($rows) - 1;
   foreach ($rows as $r => $cells) {
-    $rows_html .= $render_row($g['key'], $g['extra'], $g['label'], $cells, $r === $last ? $totals : null);
+    $rows_html .= $render_row($g['key'], $g['extra'], $g['label'], $cells, $r === $last ? $totals : null, $r === 0 ? $count_attrs : '');
   }
 
   // Full Payment and the totals saved on the container: each invoice order once
@@ -237,6 +249,20 @@ $order_label = function ($order, $is_repair, $badges = '') {
   return ($is_repair ? 'LFR' : 'LF0') . esc_html($order->get_order_number()) . ' - ' . esc_html(get_post_meta($order->get_id(), 'cart_name', true)) . $badges;
 };
 
+/**
+ * Repairs (LFR) are listed after all the orders: their groups are kept and rendered at the end.
+ * Rendering order changes only the row order: the totals are sums, each invoice order is counted once by its
+ * "order ID|LF" / "order ID|LFR" key, and $rendered is set by the sections, not by the rendering.
+ */
+$repair_groups = array();
+$add_group = function (array $g) use (&$repair_groups, $render_group) {
+  if (!empty($g['repair'])) {
+    $repair_groups[] = $g;
+    return;
+  }
+  $render_group($g);
+};
+
 // ---------------------------------------------------------------------------------------------
 // 1. the container's orders and repairs
 // ---------------------------------------------------------------------------------------------
@@ -254,7 +280,8 @@ foreach ($container_orders as $entry) {
       if ($bucket !== null) {
         $rendered[$original_id . '|LFR'] = true;
       }
-      $render_group(array(
+      $add_group(array(
+        'repair'     => true,
         'key'        => $entry,
         'extra'      => false,
         'label'      => 'Repair #' . $entry . ' <span class="matrix-badge matrix-badge-error">Original order deleted</span>',
@@ -276,7 +303,8 @@ foreach ($container_orders as $entry) {
       if ($bucket !== null) {
         $rendered[$entry . '|LF'] = true;
       }
-      $render_group(array(
+      $add_group(array(
+        'repair'     => false,
         'key'        => $entry,
         'extra'      => false,
         'label'      => 'Order #' . $entry . ' <span class="matrix-badge matrix-badge-error">Order not found on the site</span>',
@@ -297,7 +325,8 @@ foreach ($container_orders as $entry) {
   $match = matrix_container_prices_match(matrix_container_prices_items($order, $repair_id, $atributes), $bucket);
   $rendered[$order->get_id() . '|' . $type] = true;
 
-  $render_group(array(
+  $add_group(array(
+    'repair'     => $type === 'LFR',
     'key'        => $entry,
     'extra'      => false,
     'label'      => $order_label($order, $type === 'LFR'),
@@ -321,7 +350,8 @@ foreach ($invoice['orders'] as $order_id => $types) {
     }
     $order = wc_get_order($order_id);
     if (!$order) {
-      $render_group(array(
+      $add_group(array(
+        'repair'     => $type === 'LFR',
         'key'        => 'extra-' . $order_id . '-' . $type,
         'extra'      => true,
         'label'      => 'Order #' . (int) $order_id . ' <span class="matrix-badge matrix-badge-error">Order not found on the site</span>',
@@ -368,7 +398,8 @@ foreach ($invoice['orders'] as $order_id => $types) {
       return $item['csv'] !== null;
     }));
 
-    $render_group(array(
+    $add_group(array(
+      'repair'     => $type === 'LFR',
       'key'        => 'extra-' . $order_id . '-' . $type,
       'extra'      => true,
       'label'      => $order_label($order, $type === 'LFR', $badges),
@@ -388,7 +419,8 @@ foreach ($invoice['orders'] as $order_id => $types) {
 // ---------------------------------------------------------------------------------------------
 foreach ($invoice['unknown'] as $u => $unknown) {
   $name = trim((string) $unknown['name']);
-  $render_group(array(
+  $add_group(array(
+    'repair'     => ($unknown['type'] ?? '') === 'LFR',
     'key'        => 'unknown-' . $u,
     'extra'      => true,
     'label'      => ($name !== '' ? esc_html($name) : 'Invoice lines') . ' <span class="matrix-badge matrix-badge-error">Order not found on the site</span>',
@@ -399,6 +431,11 @@ foreach ($invoice['unknown'] as $u => $unknown) {
     'ledger_key' => null,
     'note'       => esc_html((int) $unknown['lines'] . ' invoice line(s); the order number does not match an order on the site.'),
   ));
+}
+
+// 4. repairs, last
+foreach ($repair_groups as $g) {
+  $render_group($g);
 }
 
 // totals saved on the container (Lifetime / Customers), as before

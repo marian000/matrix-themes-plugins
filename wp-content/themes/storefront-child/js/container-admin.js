@@ -3,12 +3,14 @@
  *
  * 1. Summary panel (includes/container-display.php): filled from the data-* attributes of the totals rows of
  *    Container Orders and Container Orders Prices. Nothing is recalculated here.
- * 2. Container Orders Prices: a header row per order (label, items, order total, CSV total, difference) that
- *    opens and closes the order's rows; filters (differences, over $1, not in the invoice, not in the
- *    container), search, expand / collapse all. Without JS the table stays flat and complete.
+ * 2. Container Orders Prices: a header row per order (label, items, order total, CSV total, difference) above
+ *    the order's rows, which stay open; the Order column is hidden (the name is in the header). Filters
+ *    (differences, over $1, not in the invoice, not in the container), search, and expand / collapse of all
+ *    orders together from the toolbar. Without JS the table stays flat and complete.
  * 3. Container Orders: filters (differences, not in the container, status) and search.
  *
- * Display only: rows are hidden or shown, never changed.
+ * Display only: rows are hidden or shown, never changed (except the Full Payment label, moved out of the hidden
+ * Order column).
  */
 (function () {
 	'use strict';
@@ -191,7 +193,6 @@
 
 		groups.forEach(function (g) {
 			var first = g.rows[0];
-			var items = {};
 			g.hasDiff = false;
 			g.hasMajor = false;
 			g.noCsv = false;
@@ -199,9 +200,6 @@
 			g.totalRow = null;
 
 			g.rows.forEach(function (row) {
-				if (row.cells[1]) {
-					items[row.cells[1].textContent.trim()] = true;
-				}
 				Array.prototype.forEach.call(row.querySelectorAll('td.csv-diff, td.csv-diff-sum'), function (td) {
 					if (td.textContent.trim() === '') {
 						return;
@@ -224,20 +222,28 @@
 					g.totalRow = row;
 				}
 			});
-			g.items = Object.keys(items).length;
+			// counts written by the view on the order's first row (data-count-site / data-count-invoice)
+			var countParts = [];
+			var countSite = first.getAttribute('data-count-site');
+			var countInvoice = first.getAttribute('data-count-invoice');
+			if (countSite) {
+				countParts.push(countSite + (countSite === '1' ? ' item' : ' items') + ' on site');
+			}
+			if (countInvoice) {
+				countParts.push(countInvoice + ' on invoice');
+			}
 			g.text = first.cells[0] ? first.cells[0].textContent.replace(/\s+/g, ' ').trim().toLowerCase() : '';
 
 			// header row
 			var head = el('tr', 'matrix-group-head ' + (first.classList.contains('matrix-group-even') ? 'matrix-group-even' : 'matrix-group-odd') + (g.extra ? ' matrix-row-extra' : ''));
 			var cell = el('td');
-			cell.colSpan = columns;
+			// the Order column is hidden once grouped
+			cell.colSpan = columns - 1;
 			var inner = el('div', 'matrix-group-inner');
-			var toggle = el('button', 'matrix-group-toggle');
-			toggle.type = 'button';
-			toggle.innerHTML = '<span class="dashicons dashicons-arrow-right-alt2" aria-hidden="true"></span>' +
-				'<span class="matrix-group-label">' + (first.cells[0] ? first.cells[0].innerHTML : '') + '</span>' +
-				'<span class="matrix-group-meta">' + g.items + (g.items === 1 ? ' item' : ' items') + '</span>';
-			inner.appendChild(toggle);
+			var title = el('span', 'matrix-group-title');
+			title.innerHTML = '<span class="matrix-group-label">' + (first.cells[0] ? first.cells[0].innerHTML : '') + '</span>' +
+				(countParts.length ? '<span class="matrix-group-meta" title="On site: the order items shown here (an Individual Bay counts once, battens included, POS items not). On invoice: the order\'s numbered invoice lines (one per NO; each section of an Individual Bay can have its own NO) and battens; accessories are not counted.">' + countParts.join(' &middot; ') + '</span>' : '');
+			inner.appendChild(title);
 
 			var totals = el('span', 'matrix-group-totals');
 			if (g.totalRow) {
@@ -265,16 +271,18 @@
 			head.appendChild(cell);
 			tbody.insertBefore(head, first);
 			g.head = head;
-			g.toggle = toggle;
-
-			g.expanded = !hasCsv || g.hasMajor || g.noCsv;
-			toggle.addEventListener('click', function () {
-				g.expanded = !g.expanded;
-				render();
-			});
 		});
 
 		table.classList.add('matrix-grouped');
+
+		// Full Payment label: from the hidden Order cell into the empty No. cell, running over the empty Material
+		// cell (cells are kept, so the nth-child column styles still match)
+		if (footer && footer.cells.length >= 3 && footer.cells[1].textContent.trim() === '' && footer.cells[2].textContent.trim() === '') {
+			var label = el('span', 'matrix-cell-note matrix-total-label');
+			label.textContent = footer.cells[0].textContent;
+			footer.cells[1].appendChild(label);
+			footer.cells[1].classList.add('matrix-total-label-cell');
+		}
 
 		var counts = {
 			all: groups.length,
@@ -295,6 +303,8 @@
 			filters.push({ key: 'extra', label: 'Not in container', count: counts.extra });
 		}
 
+		// all orders open by default; only the toolbar collapses or expands them, all together
+		var expanded = true;
 		var expandAll = el('button', 'mx-gp-ghost', '<span class="dashicons dashicons-editor-expand" aria-hidden="true"></span>Expand all');
 		expandAll.type = 'button';
 		var collapseAll = el('button', 'mx-gp-ghost', '<span class="dashicons dashicons-editor-contract" aria-hidden="true"></span>Collapse all');
@@ -348,13 +358,15 @@
 					shown++;
 				}
 				g.head.hidden = !visible;
-				g.head.classList.toggle('is-open', g.expanded);
-				g.toggle.setAttribute('aria-expanded', g.expanded ? 'true' : 'false');
 				g.rows.forEach(function (row) {
-					row.hidden = !visible || !g.expanded;
+					row.hidden = !visible || !expanded;
 				});
 			});
 			setActive(toolbar.buttons, current);
+			expandAll.setAttribute('aria-pressed', expanded ? 'true' : 'false');
+			collapseAll.setAttribute('aria-pressed', expanded ? 'false' : 'true');
+			expandAll.classList.toggle('is-active', expanded);
+			collapseAll.classList.toggle('is-active', !expanded);
 			toolbar.count.textContent = shown === groups.length ? groups.length + ' orders' : shown + ' of ' + groups.length + ' orders';
 		}
 
@@ -367,11 +379,11 @@
 		});
 		toolbar.search.addEventListener('input', render);
 		expandAll.addEventListener('click', function () {
-			groups.forEach(function (g) { if (matches(g)) { g.expanded = true; } });
+			expanded = true;
 			render();
 		});
 		collapseAll.addEventListener('click', function () {
-			groups.forEach(function (g) { if (matches(g)) { g.expanded = false; } });
+			expanded = false;
 			render();
 		});
 

@@ -11,28 +11,19 @@ include($path . 'wp-load.php');
  *
 */
 require_once __DIR__ . '/csv-container-common.php';
+if (!function_exists('matrix_container_invoice_parse')) {
+    require_once dirname(__DIR__) . '/includes/container-invoice.php';
+}
 
 // Read and Reset are sent from the container edit screen: same nonce, edit rights on the container.
 $container_id = matrix_csv_container_request_guard();
 $is_reset = !empty($_POST['container_id_reset']);
 
-$csv_orders_array = array();
-$csv_LFs_array = array();
-$csv_LFRs_array = array();
-$row = 0;
-$order_name = '';
-$order_id = 0;
-$i = 0;
-$customer_order = '';
-$blackout_index = 0;
-$blackout_nr = 0;
-$type_repair = false;
-
 if ($is_reset) {
     delete_post_meta($container_id, 'csv_upload_path_invoice');
     // the figures read from the old file go too (as for the packing list), otherwise Container Orders Prices,
     // Containers Info and the containers list keep showing the old invoice
-    foreach (array('csv_orders_invoice_array', 'csv_invoice_read', 'csv_LFs_array', 'csv_LFRs_array') as $csv_meta_key) {
+    foreach (array('csv_orders_invoice_array', 'csv_invoice_lines', 'csv_invoice_read', 'csv_LFs_array', 'csv_LFRs_array') as $csv_meta_key) {
         delete_post_meta($container_id, $csv_meta_key);
     }
     wp_send_json_success(array('message' => 'CSV reset.'));
@@ -48,63 +39,18 @@ if (($handle = fopen($csv_path, "r")) === FALSE) {
     wp_send_json_error(array('message' => 'The CSV file could not be opened.'), 500);
 }
 
-$columns = 0;
-// no escape character (RFC 4180, quotes are doubled): with '\\' a name ending in \ or \" (WordPress-slashed
-// text such as O\'Neill or 5\" comes through in the factory files) swallowed the next rows into the name
-while (($data = fgetcsv($handle, 0, ",", '"', '')) !== FALSE) {
-    if ($row == 0) {
-        $columns = count($data);
-    } else {
-        // linie goala: array_pad() o face rand de continuare cu suma 0, exact ca pe PHP 7
-        // (scrie cheia '' = 0; daca ar fi sarita, cheia '' ar pastra suma ultimei batten)
-        // a comma in the order name without quotes around it splits the name into two cells
-        $data = matrix_csv_container_join_name($data, $columns, 10);
-        $data = array_pad($data, 12, '');
-
-        // ------------------------------------------
-        // suma din coloana amount; goala (randurile "...frame") = 0, ca pe PHP 7
-        // ------------------------------------------
-        $amount_order = matrix_csv_container_number($data[10]);
-
-        if ($data[10] != 'amount' && $data[2] != 'Total') {
-            if ($data[0] != '') {
-                $i = 0;
-                $order_name = $data[0];
-                // ------------------------------------------
-                // order number from the name (LF03530-PAUL RYAN-Castlecomer Blinds Factory Lt, LFR24727 Neil*...)
-                // ------------------------------------------
-                list($customer_order, $type_repair) = matrix_csv_container_parse_name($order_name);
-
-                $order_id = matrix_csv_container_order_id($customer_order);
-            }
-
-            // daca order are row fara numar item atunci e batten sau cofigurare
-            if ($data[2] == 'Batten') {
-                $i++;
-                $csv_orders_array[$order_id]['batten-' . $i] = $amount_order;
-            }
-            if ($data[2] == 'Bo blinds') {
-                $blackout_nr++;
-                $ammount = floatval($csv_orders_array[$order_id][$blackout_index] ?? 0);
-                $csv_orders_array[$order_id][$blackout_index] = $amount_order + $ammount;
-            } else {
-                $blackout_nr = 0;
-                $blackout_index = $data[1];
-                $csv_orders_array[$order_id][$data[1]] = $amount_order;
-            }
-
-            if ($type_repair) {
-                $csv_LFRs_array[$order_id]['total'] = floatval($csv_LFRs_array[$order_id]['total'] ?? 0) + $amount_order;
-            } else {
-                $csv_LFs_array[$order_id]['total'] = floatval($csv_LFs_array[$order_id]['total'] ?? 0) + $amount_order;
-            }
-        }
-    }
-    $row++;
-}
+// Parser: includes/container-invoice.php. Every amount is kept once: a line with NO under its NO (the sections of an
+// Individual Bay and the Bo blinds of an item are summed), battens in order, lines without NO (S/S hinge, Custom
+// color, Motor...) as accessories. The old parser wrote all lines without NO under one key, each overwriting the one
+// before, so a batten could count twice and other accessories were lost.
+$parsed = matrix_container_invoice_parse($handle, 'matrix_csv_container_order_id');
 fclose($handle);
 
-update_post_meta($container_id, 'csv_orders_invoice_array', $csv_orders_array);
+$csv_LFs_array = $parsed['lfs'];
+$csv_LFRs_array = $parsed['lfrs'];
+
+update_post_meta($container_id, 'csv_invoice_lines', $parsed['invoice']);
+update_post_meta($container_id, 'csv_orders_invoice_array', $parsed['legacy']);
 update_post_meta($container_id, 'csv_invoice_read', 'yes');
 
 update_post_meta($container_id, 'csv_LFRs_array', $csv_LFRs_array);

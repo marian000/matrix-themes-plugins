@@ -100,8 +100,10 @@ if (isset($_POST['container'])) {
     // GBP din ordere
     // ------------------------------------------
     $lifetime_orders = array();
-    $totals = array('nr_items' => 0, 'train_total' => 0, 'delivery_total' => 0, 'no_vat_total' => 0);
-    $totals_lifetime = array('nr_items' => 0, 'train_total' => 0, 'delivery_total' => 0, 'no_vat_total' => 0);
+    // net/vat/gross: the order total saved on each order (get_total()) and the VAT of its lines,
+    // as charged (20% for GB/IE delivery, on items incl. train and on local delivery), never recalculated here
+    $totals = array('nr_items' => 0, 'train_total' => 0, 'delivery_total' => 0, 'no_vat_total' => 0, 'net_total' => 0, 'vat_total' => 0, 'gross_total' => 0, 'orders' => 0, 'not_gbp' => 0);
+    $totals_lifetime = array('nr_items' => 0, 'train_total' => 0, 'delivery_total' => 0, 'no_vat_total' => 0, 'net_total' => 0, 'vat_total' => 0, 'gross_total' => 0, 'orders' => 0, 'not_gbp' => 0);
     $totals_repairs = array('nr_items' => 0, 'train_total' => 0, 'delivery_total' => 0, 'no_vat_total' => 0, 'cost_total' => 0);
     foreach ($matrix_orders as $key => $order_id) {
         $company = get_post_meta($order_id, '_billing_company', true);
@@ -116,6 +118,15 @@ if (isset($_POST['container'])) {
         $order_train = floatval(get_post_meta($order_id, 'order_train', true));
         $shipping_order = floatval($order->get_shipping_total());
         $subtotal = floatval($order->get_subtotal());
+        $gross = floatval($order->get_total());
+        // VAT from the item and delivery lines: the order-level total_tax is not refreshed by every recalculation
+        // (35 of the 82 orders of container 290 kept an old value), while the lines and the order total are
+        $vat = 0.0;
+        foreach ($order->get_items(array('line_item', 'shipping', 'fee')) as $vat_item) {
+            $vat += floatval($vat_item->get_total_tax());
+        }
+        $currency = (string) $order->get_currency();
+        $is_gbp = ($currency === '' || $currency === 'GBP');
 
         if ($company === 'Lifetime Shutters') {
             $lifetime_orders[] = $order_id;
@@ -124,11 +135,27 @@ if (isset($_POST['container'])) {
             $totals_lifetime['train_total'] += $order_train;
             $totals_lifetime['delivery_total'] += $shipping_order;
             $totals_lifetime['no_vat_total'] += $subtotal;
+            if ($is_gbp) {
+                $totals_lifetime['orders']++;
+                $totals_lifetime['net_total'] += $gross - $vat;
+                $totals_lifetime['vat_total'] += $vat;
+                $totals_lifetime['gross_total'] += $gross;
+            } else {
+                $totals_lifetime['not_gbp']++;
+            }
         } else {
             $totals['nr_items'] += $count_items;
             $totals['train_total'] += $order_train;
             $totals['delivery_total'] += $shipping_order;
             $totals['no_vat_total'] += $subtotal;
+            if ($is_gbp) {
+                $totals['orders']++;
+                $totals['net_total'] += $gross - $vat;
+                $totals['vat_total'] += $vat;
+                $totals['gross_total'] += $gross;
+            } else {
+                $totals['not_gbp']++;
+            }
         }
     }
     foreach ($repair_orders as $key => $repair_id) {
@@ -271,6 +298,154 @@ if (isset($_POST['container'])) {
             <?php } else { ?>
                 <p class="mx-ci-empty">No invoice CSV read for this container yet. Upload it in the container's "Deliveries Invoice CSV" box and press Read CSV.</p>
             <?php } ?>
+        </section>
+
+        <section class="mx-ci-card is-wide">
+            <header class="mx-ci-card-head">
+                <h2>Order totals with VAT</h2>
+                <span class="mx-ci-currency">GBP</span>
+            </header>
+            <div class="mx-ci-vat-wrap">
+            <table class="mx-ci-vat">
+                <thead>
+                    <tr>
+                        <td></td>
+                        <th scope="col">Orders</th>
+                        <th scope="col">Total excl. VAT</th>
+                        <th scope="col">VAT</th>
+                        <th scope="col">Total incl. VAT</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <?php
+                    $vat_rows = array(
+                        'Dealers'           => $totals,
+                        'Lifetime Shutters' => $totals_lifetime,
+                    );
+                    foreach ($vat_rows as $vat_label => $vat_row) {
+                        ?>
+                        <tr>
+                            <th scope="row"><?php echo esc_html($vat_label); ?></th>
+                            <td><?php echo (int) $vat_row['orders']; ?></td>
+                            <td><?php echo esc_html(matrix_ci_money($vat_row['net_total'], '£')); ?></td>
+                            <td><?php echo esc_html(matrix_ci_money($vat_row['vat_total'], '£')); ?></td>
+                            <td><?php echo esc_html(matrix_ci_money($vat_row['gross_total'], '£')); ?></td>
+                        </tr>
+                    <?php } ?>
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <th scope="row">Container</th>
+                        <td><?php echo (int) ($totals['orders'] + $totals_lifetime['orders']); ?></td>
+                        <td><?php echo esc_html(matrix_ci_money($totals['net_total'] + $totals_lifetime['net_total'], '£')); ?></td>
+                        <td><?php echo esc_html(matrix_ci_money($totals['vat_total'] + $totals_lifetime['vat_total'], '£')); ?></td>
+                        <td><?php echo esc_html(matrix_ci_money($totals['gross_total'] + $totals_lifetime['gross_total'], '£')); ?></td>
+                    </tr>
+                </tfoot>
+            </table>
+            </div>
+            <p class="mx-ci-note">
+                Totals saved on each order: items (Sea/Train included, as in Incasat No VAT) plus local delivery, after any discount, refunds not deducted; VAT as charged on the order lines (20% for a GB / IE delivery address, none otherwise). Repairs are not included.
+                <?php
+                $not_gbp = $totals['not_gbp'] + $totals_lifetime['not_gbp'];
+                if ($not_gbp) {
+                    echo ' <strong>' . (int) $not_gbp . ' order(s) in another currency are left out.</strong>';
+                }
+                ?>
+            </p>
+        </section>
+
+        <?php
+        // ------------------------------------------
+        // the same container on its edit page: the "Total £" of the Container Orders box, built from the same
+        // rows (includes/container-display.php), so the two pages can be read side by side
+        // ------------------------------------------
+        $co_gbp = array('orders' => 0.0, 'repairs' => 0.0, 'extra' => 0.0, 'total' => 0.0);
+        $co_count = array('orders' => 0, 'repairs' => 0, 'extra' => 0);
+        if (function_exists('matrix_container_orders_rows') && function_exists('matrix_container_orders_row_totals')) {
+            $co_rows = matrix_container_orders_rows($container_id);
+            foreach ($co_rows['rows'] as $co_row) {
+                if (!$co_row['order']) {
+                    continue; // "Order not found on the site" row: £0
+                }
+                $co_row_totals = matrix_container_orders_row_totals($co_row['order'], $co_row['repair_id']);
+                $co_key = $co_row['extra'] ? 'extra' : ($co_row['type'] === 'repair' ? 'repairs' : 'orders');
+                $co_gbp[$co_key] += $co_row_totals['gbp'];
+                $co_gbp['total'] += $co_row_totals['gbp'];
+                $co_count[$co_key]++;
+            }
+        }
+        $ci_orders = $totals['no_vat_total'] + $totals_lifetime['no_vat_total'];
+        $ci_delivery = $totals['delivery_total'] + $totals_lifetime['delivery_total'];
+        $ci_net = $totals['net_total'] + $totals_lifetime['net_total'];
+        $ci_gross = $totals['gross_total'] + $totals_lifetime['gross_total'];
+        ?>
+        <section class="mx-ci-card is-wide">
+            <header class="mx-ci-card-head">
+                <h2>Compared with the container page</h2>
+                <span class="mx-ci-currency">GBP</span>
+            </header>
+            <div class="mx-ci-vat-wrap">
+            <table class="mx-ci-vat mx-ci-compare">
+                <thead>
+                    <tr>
+                        <td></td>
+                        <th scope="col">This page</th>
+                        <th scope="col">Container page (Container Orders, Total £)</th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr>
+                        <th scope="row">Orders (<?php echo (int) count($matrix_orders); ?>): items excl. VAT and local delivery, Sea/Train included</th>
+                        <td><?php echo esc_html(matrix_ci_money($ci_orders, '£')); ?> <span class="mx-ci-hint">Incasat No VAT + Lifetime UK</span></td>
+                        <td><?php echo esc_html(matrix_ci_money($co_gbp['orders'], '£')); ?></td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Local delivery</th>
+                        <td>+ <?php echo esc_html(matrix_ci_money($ci_delivery, '£')); ?></td>
+                        <td class="mx-ci-none">not included</td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Repairs (<?php echo (int) count($repair_orders); ?>)</th>
+                        <td><?php echo esc_html(matrix_ci_money($totals_repairs['cost_total'], '£')); ?> <span class="mx-ci-hint">LFR UK: repair cost saved on the repairs, not in the total below</span></td>
+                        <td>+ <?php echo esc_html(matrix_ci_money($co_gbp['repairs'], '£')); ?> <span class="mx-ci-hint">value of the repaired items on their original orders</span></td>
+                    </tr>
+                    <?php
+                    // discounts, fee lines or non-GBP orders: the order totals then differ from items + delivery
+                    $ci_other = round($ci_net - ($ci_orders + $ci_delivery), 2);
+                    if (abs($ci_other) >= 0.05) {
+                        ?>
+                        <tr>
+                            <th scope="row">Discounts, fees, other currencies</th>
+                            <td><?php echo ($ci_other > 0 ? '+ ' : '&minus; ') . esc_html(matrix_ci_money(abs($ci_other), '£')); ?></td>
+                            <td class="mx-ci-none">not included</td>
+                        </tr>
+                    <?php } ?>
+                    <?php if ($co_count['extra']) { ?>
+                        <tr>
+                            <th scope="row">Packing list orders and repairs not in the container (<?php echo (int) $co_count['extra']; ?>)</th>
+                            <td class="mx-ci-none">not included</td>
+                            <td>+ <?php echo esc_html(matrix_ci_money($co_gbp['extra'], '£')); ?></td>
+                        </tr>
+                    <?php } ?>
+                </tbody>
+                <tfoot>
+                    <tr>
+                        <th scope="row">Total excl. VAT</th>
+                        <td><?php echo esc_html(matrix_ci_money($ci_net, '£')); ?> <span class="mx-ci-hint">Order totals with VAT, excl. VAT</span></td>
+                        <td><?php echo esc_html(matrix_ci_money($co_gbp['total'], '£')); ?></td>
+                    </tr>
+                    <tr>
+                        <th scope="row">Total incl. VAT</th>
+                        <td><?php echo esc_html(matrix_ci_money($ci_gross, '£')); ?></td>
+                        <td class="mx-ci-none">not shown</td>
+                    </tr>
+                </tfoot>
+            </table>
+            </div>
+            <p class="mx-ci-note">
+                The orders are the same on both pages. The totals differ by what each page adds: local delivery here, the repaired items (and the packing list orders and repairs that are not in the container) on the container page. A difference under 5p is rounding of the VAT per line.
+            </p>
         </section>
     </div>
     <?php
@@ -522,6 +697,101 @@ if (isset($_POST['container'])) {
         font-size: 9px;
         letter-spacing: .03em;
         white-space: nowrap;
+    }
+
+    .mx-ci-card.is-wide {
+        grid-column: 1 / -1;
+    }
+
+    .mx-ci-vat-wrap {
+        overflow-x: auto;
+    }
+
+    .mx-ci-vat {
+        width: 100%;
+        min-width: 560px;
+        border-collapse: collapse;
+        font-variant-numeric: tabular-nums;
+    }
+
+    .mx-ci-vat th,
+    .mx-ci-vat td {
+        padding: 10px 20px;
+        border-bottom: 1px solid #f0f0f1;
+        text-align: right;
+        font-size: 14px;
+    }
+
+    .mx-ci-vat th:first-child,
+    .mx-ci-vat td:first-child {
+        text-align: left;
+        font-weight: 600;
+    }
+
+    .mx-ci-vat thead th {
+        color: var(--mx-muted);
+        font-size: 11px;
+        font-weight: 600;
+        letter-spacing: .04em;
+        text-transform: uppercase;
+    }
+
+    .mx-ci-vat td:last-child {
+        font-weight: 600;
+    }
+
+    .mx-ci-vat tfoot th,
+    .mx-ci-vat tfoot td {
+        background: #f6f7f7;
+        font-weight: 600;
+        border-bottom: 0;
+    }
+
+    .mx-ci-vat tfoot td:last-child {
+        color: var(--mx-accent);
+        font-size: 16px;
+    }
+
+    .mx-ci-compare th:first-child {
+        width: 34%;
+        font-weight: 500;
+    }
+
+    .mx-ci-compare td {
+        width: 33%;
+    }
+
+    .mx-ci-compare tbody td:last-child {
+        font-weight: 400;
+    }
+
+    .mx-ci-compare tfoot tr + tr th,
+    .mx-ci-compare tfoot tr + tr td {
+        background: #fff;
+    }
+
+    .mx-ci-vat tfoot td.mx-ci-none {
+        color: var(--mx-faint);
+        font-size: 14px;
+        font-weight: 400;
+    }
+
+    .mx-ci-hint {
+        display: block;
+        color: var(--mx-muted);
+        font-size: 11px;
+        font-weight: 400;
+    }
+
+    .mx-ci-none {
+        color: var(--mx-faint);
+    }
+
+    .mx-ci-note {
+        margin: 0;
+        padding: 12px 20px;
+        color: var(--mx-muted);
+        font-size: 12px;
     }
 
     .mx-ci-empty {

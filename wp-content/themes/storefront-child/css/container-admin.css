@@ -247,6 +247,34 @@
 	border: 1px solid #72aee6;
 }
 
+/* order or repair missing on the site, invoice reference not found */
+.post-type-container .matrix-badge-error {
+	color: #8a2424;
+	background: #fff;
+	border: 1px solid #e65054;
+}
+
+/* invoice line with no item on the site (accessory, POS, extra batten) */
+.post-type-container .matrix-badge-invoice {
+	margin-left: 0;
+	color: #50575e;
+	background: #f0f0f1;
+	border: 1px solid #c3c4c7;
+}
+
+/* item of the order that is not in this invoice: shown, not counted */
+.post-type-container .matrix-ctable tbody td.matrix-not-counted {
+	color: #8c8f94;
+	text-decoration: line-through;
+}
+
+.post-type-container .matrix-ctable-note {
+	margin: 0 0 10px;
+	padding: 8px 12px;
+	border-left: 4px solid #dba617;
+	background: #fcf9e8;
+}
+
 /* ---------- Order status badges (WooCommerce style) ---------- */
 
 .post-type-container .matrix-status {

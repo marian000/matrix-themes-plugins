@@ -149,7 +149,8 @@
 		var pricesRow = document.querySelector('#container-prices-table tfoot tr[data-total]');
 		if (pricesRow) {
 			var p = pricesRow.dataset;
-			kpi('payment', money(p.total));
+			var missingUsd = parseInt(p.missingUsd, 10) || 0;
+			kpi('payment', money(p.total) + (missingUsd ? ' <small>' + missingUsd + ' without USD price</small>' : ''));
 			if (p.csvTotal === '') {
 				kpi('payment-csv', '<span class="matrix-muted">No CSV</span>');
 				kpi('payment-diff', '<span class="matrix-muted">-</span>');
@@ -206,7 +207,8 @@
 						return;
 					}
 					if (td.classList.contains('diff-nocsv')) {
-						if (td.classList.contains('csv-diff')) {
+						// the order itself is missing from the invoice (an item missing from it can be in another container)
+						if (td.classList.contains('csv-diff-sum')) {
 							g.noCsv = true;
 						}
 						return;

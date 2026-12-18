@@ -367,37 +367,18 @@ $dealer_id = get_user_meta($user_id, 'company_parent', true);
 // ==== INTEROGĂRI BAZĂ DE DATE (cu prepared statements) ====
 global $wpdb;
 
-// Query 1: Multiple shipping addresses
-$meta_key = 'wc_multiple_shipping_addresses';
-$addresses = $wpdb->get_var($wpdb->prepare(
-    "SELECT meta_value FROM {$wpdb->usermeta} WHERE user_id = %d AND meta_key = %s",
-    $user_id, $meta_key
-));
-if ($addresses) {
-    $addresses = maybe_unserialize($addresses);
-}
-
 // Multisession data (lista de cosuri a userului)
 $userialize_data = matrix_multicart_session($user_id);
 
-// Query 3: Session data (SECURIZAT cu prepared statement)
-$session_key = isset($userialize_data['customer_id']) ? $userialize_data['customer_id'] : 0;
-$session_value = $wpdb->get_var($wpdb->prepare(
-    "SELECT session_value FROM {$wpdb->prefix}woocommerce_sessions WHERE session_key = %s",
-    $session_key
-));
-$userialize_session = $session_value ? maybe_unserialize($session_value) : [];
-
 // ==== INIȚIALIZARE VARIABILE ====
 $i = 1;
-$carts_sort = isset($userialize_data['carts']) ? $userialize_data['carts'] : [];
-if (!empty($carts_sort)) {
-    ksort($carts_sort);
-}
-$total_elements = count($carts_sort) + 1;
 
 // Variabile pentru formular
+// Numele coșului curent (customer_id este cheia coșului în lista de coșuri)
 $cart_name = '';
+if (isset($userialize_data['customer_id'], $userialize_data['carts'][$userialize_data['customer_id']]['name'])) {
+    $cart_name = $userialize_data['carts'][$userialize_data['customer_id']]['name'];
+}
 $attachment = '';
 $attachmentDraw = '';
 $product_id = '';
@@ -427,13 +408,6 @@ $controltype_first = '';
 $bladesize_first = '';
 $positioncritical_first = '';
 $property_doubleClosingLouvres_first = '';
-
-// Găsește cart_name
-foreach ($carts_sort as $key => $carts) {
-    if (isset($userialize_data['customer_id']) && $userialize_data['customer_id'] == $key) {
-        $cart_name = $carts['name'];
-    }
-}
 
 // ==== PROCESARE PRODUS EXISTENT (EDIT MODE) ====
 if ($raw_product_id > 0) {
@@ -484,13 +458,6 @@ if ($raw_product_id > 0) {
 
     foreach ($property_categories as $category_prefix => $count) {
         $nr_code_prod[$category_prefix] = $count;
-    }
-
-    // Verifică cart
-    $cart = WC()->cart->get_cart();
-    foreach ($cart as $cart_item_key => $cart_item) {
-        $products = $cart_item['data']->get_id();
-        // Procesare dacă e nevoie
     }
 
 } else {

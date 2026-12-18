@@ -32,6 +32,29 @@ if ( ! function_exists( 'shutter_release_notes_data' ) ) {
 		return array(
 			array(
 				'date'    => '2026-12-18',
+				'title'   => 'Container prices table fits the screen',
+				'summary' => 'Container Orders Prices shows every order open, its totals without scrolling sideways, and the repairs at the end.',
+				'items'   => array(
+					array(
+						'type' => 'change',
+						'text' => 'In Container Orders Prices every order is now open, and clicking an order header no longer opens or closes it. Use Collapse all in the table toolbar to see only the order headers, and Expand all to open them again; the button in use is highlighted. Orders are open again each time the page loads.',
+					),
+					array(
+						'type' => 'change',
+						'text' => 'The Order column is no longer shown in Container Orders Prices, because the order name is already in each order header. Material and Frame are narrower, and the widths of an Individual Bay go onto several lines, so the Order total, CSV total and Diff total columns fit on the screen.',
+					),
+					array(
+						'type' => 'change',
+						'text' => 'Repairs (LFR) are now listed at the end of Container Orders Prices, after all the orders. The totals do not change.',
+					),
+					array(
+						'type' => 'fix',
+						'text' => 'The number next to each order name in Container Orders Prices counted the table rows, so an order of 3 items with 11 lines on the invoice showed "4 items". It now shows both figures, for example "3 items on site · 11 on invoice": the order\'s items (an Individual Bay counts once, battens included) and its numbered lines on the invoice plus battens. Accessories such as extra louvres are not counted. Hover over it for the explanation.',
+					),
+				),
+			),
+			array(
+				'date'    => '2026-12-18',
 				'title'   => 'Container screen and invoice check',
 				'summary' => 'The container screen has a new layout with a summary at the top, the order and price checks against the packing list and the invoice give the right figures, and Containers Info shows totals with VAT and explains how they compare with the container screen.',
 				'items'   => array(

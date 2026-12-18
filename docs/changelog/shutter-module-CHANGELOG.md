@@ -56,6 +56,9 @@ All notable changes to the Shutter Module plugin are documented here.
   the theme's container work of the same day (container screen layout, Container Orders and Container Orders
   Prices fixes, invoice reading, Containers Info VAT and comparison cards). Theme details in the changelog section of
   `storefront-child/readme.txt`.
+- **Release notes**: second 2026-12-18 entry, "Container prices table fits the screen": Container Orders Prices
+  orders always open (Expand all / Collapse all in the toolbar only), Order column hidden once grouped, narrower
+  Material / Frame / Width so the total columns fit.
 
 ---
 

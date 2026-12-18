@@ -31,6 +31,64 @@ if ( ! function_exists( 'shutter_release_notes_data' ) ) {
 	function shutter_release_notes_data() {
 		return array(
 			array(
+				'date'    => '2026-12-14',
+				'title'   => 'Group reports and restricted accounts',
+				'summary' => 'The group report pages have a new layout, an account can be limited to the dealers of one group, dealer groups can be renamed, and the container prices box opens again.',
+				'items'   => array(
+					array(
+						'type' => 'change',
+						'text' => 'Groups Portfolio, Groups Portfolio SQM and Frame Type Statistics have a new layout: quick period buttons, a summary at the top (total SQM, active dealers, orders, SQM by material) and a dealers table whose header, dealer column and totals row stay in place while you scroll. Figures are the same as before.',
+					),
+					array(
+						'type' => 'fix',
+						'text' => 'On Frame Type Statistics the Top 10 chart, column sorting and CSV download work again; they never loaded in the admin area.',
+					),
+					array(
+						'type' => 'new',
+						'text' => 'An account can be limited to one dealer group. Michael McDermott now sees only the dealers of his group on Groups Portfolio, Groups Portfolio SQM and Dealers List Info, and can read and write dealer notes only for those dealers.',
+					),
+					array(
+						'type' => 'new',
+						'text' => 'Users > Dealer Groups (administrators only) lists the dealer groups with their number of dealers and renames a group. The dealers, the group chosen on each dealer profile and the limited accounts follow the new name. Names already used by a price setting, and the groups the site relies on by name, cannot be used.',
+					),
+					array(
+						'type' => 'change',
+						'text' => 'Outsider accounts no longer have App Carts in the admin menu; opening an App Carts link takes them to another page. Accounts that are only Outsider also no longer see Profile, Login Security and My Express Orders in the menu. The "Allow SSO Access" box on the user profile still gives Express access.',
+					),
+					array(
+						'type' => 'fix',
+						'text' => 'Switching to the Express site is now checked on the server too, so only accounts that see the My Express Orders button can use it.',
+					),
+					array(
+						'type' => 'fix',
+						'text' => 'The Container Orders Prices box opens again after the invoice CSV is read, instead of stopping the container page with an error, for items with locks or ring pulls and no count. Totals are the same.',
+					),
+				),
+			),
+			array(
+				'date'    => '2026-12-10',
+				'title'   => 'Containers Info and invoice CSV',
+				'summary' => 'The Containers Info page opens again with a clearer layout, and reading a container invoice CSV works again.',
+				'items'   => array(
+					array(
+						'type' => 'fix',
+						'text' => 'Containers Info no longer stops after "Dealers Performance GBP", including for containers with no orders or with a repair whose original order was deleted.',
+					),
+					array(
+						'type' => 'change',
+						'text' => 'Containers Info has a new layout: a container picker at the top, a summary line (orders, repairs, whether the invoice CSV was read) and one card per section, with the main total highlighted. Amounts have 2 decimals and a thousands separator. Figures and section order are the same.',
+					),
+					array(
+						'type' => 'fix',
+						'text' => 'Read CSV in the container Deliveries Invoice CSV box works again; invoice rows with an empty amount stopped it and nothing was saved.',
+					),
+					array(
+						'type' => 'change',
+						'text' => 'Reading container CSV files now works only for logged-in users who can edit the container, and only for the CSV files uploaded to that container. The box shows the result or the error.',
+					),
+				),
+			),
+			array(
 				'date'    => '2026-12-03',
 				'title'   => 'Stile choices and page errors',
 				'summary' => 'Stile and Installation Style choices carry over correctly again, several pages that showed a critical error open again, and admin text is back to the standard WordPress size.',

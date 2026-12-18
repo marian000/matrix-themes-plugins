@@ -87,13 +87,13 @@ Adding or changing an option (a new frame type, for example) means touching all 
 
 Namespace `custom/v1`: `add-matrix-shutter`, `matrix-add-to-cart` (`API/add-new-shutter-api.php`) and `create-appcart` (`inc/appCart.php`, which also registers the `appcart` post type). Permission callback is `is_user_logged_in()`.
 
-### Unwired code
+### Removed code
 
-`inc/class-shutter-configurator.php`, `class-shutter-shortcode.php`, `class-shutter-ajax.php`, `templates/configurator-form.php`, `js/configurator.js` (summary in `docs/shutter-module-REFACTORING_SUMMARY.md`) describe a refactor that `shutter-module.php` never loads. Editing them has no effect. The `*.php-INI`, `*-copy`, `*_OLD` and `.zip` files are backups.
+The unwired configurator refactor (`inc/class-shutter-configurator.php`, `class-shutter-shortcode.php`, `class-shutter-ajax.php`, `templates/configurator-form.php`, `js/configurator.js`; summary in `docs/shutter-module-REFACTORING_SUMMARY.md`) and the `*-INI`, `*-copy`, `*_OLD`, `.zip` backups were deleted in December 2026; they are in git history if needed. Do not reintroduce backup copies in the plugin or theme folders.
 
 ## Storefront Child Theme
 
-`functions.php` includes almost everything in `includes/`. `includes/post_save.php`, `custom-post-notes.php` and `Zip.php` are not included from anywhere.
+`functions.php` includes almost everything in `includes/`.
 
 ### Three request styles
 
@@ -112,7 +112,7 @@ Order totals are recalculated in two places that must stay consistent:
 
 Rules both apply: VAT is 20% when the shipping country is GB or IE, otherwise 0, written against hard-coded tax rate ID 1. Items in POS categories 20, 34 and 26 are skipped. Train delivery is `sqm x qty x train_price`, preferring the `price_item_train` snapshot stored on the product over the dealer's current rate. Awning items (line-item meta `final_price_uk`) get no train charge.
 
-Other writers of `wp_custom_orders`: `ajax/insert-orders.php` (new orders), `ajax/meta-boxes/update-items-order-v2.php` and `update-orders-metas-v2.php`.
+Other writer of `wp_custom_orders`: `ajax/insert-orders.php` (new orders).
 
 ### Awnings
 
@@ -131,7 +131,7 @@ Dealer groups are stored as post ID 1 meta keyed by group name, with `current_se
 - Factory CSV: `csvs/createcsv.php`, `create-csv-admin.php`, `create-csv-reedit.php`, called from the thank-you page, order edit and admin.
 - QuickBooks: vendored SDK and OAuth in `quickBooks/`, table setup in `includes/class_quickbooks.php` (`wp_quickbooks_items`, `wp_quickbooks_customers`), invoice sync in `ajax/quickbooks-invoice-change.php`.
 - Custom post types: `order_repair`, `container`, `appcart`, `stgh_ticket`.
-- Vendored libraries not to edit: `TCPDF/`, `mpdf/`, `Html2Fpdf/`, `html2fpdf-1/`, `quickBooks/vendor/`, minified JS.
+- Vendored libraries not to edit: `csvs/mpdf/` (the only PDF library in use), `quickBooks/vendor/`, `canvas-demo/` (literallycanvas for the drawing tool in `prod-1-all.php` and `prod-individual.php`), minified JS.
 
 ## Recurring Bug Patterns
 

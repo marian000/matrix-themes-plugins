@@ -33,15 +33,15 @@ function matrix_all_meta_boxes()
 	add_meta_box('dolar-price', __('Dolar Price', 'textdomain'), 'wpdocs_items_dolar_price_callback', 'product', 'side', 'high');
 
 	// Container Meta Boxes
-	add_meta_box('deliveries-start-container-meta-box-id', esc_html__('Deliveries Details And Comment', 'text-domain'), 'deliveries_render_menu_container_meta_box', 'container', 'side', 'low');
+	add_meta_box('deliveries-start-container-meta-box-id', esc_html__('Deliveries', 'text-domain'), 'deliveries_render_menu_container_meta_box', 'container', 'side', 'low');
 	// megabox for container average orders cost transport
-	add_meta_box('average-transport-container-meta-box-id', esc_html__('Average Transport', 'text-domain'), 'average_transport_menu_container_meta_box', 'container', 'side', 'low');
+	add_meta_box('average-transport-container-meta-box-id', esc_html__('Average transport', 'text-domain'), 'average_transport_menu_container_meta_box', 'container', 'side', 'low');
 //    add_meta_box('containers-info-container-meta-box-id', esc_html__('Calculate Info Container', 'text-domain'), 'containers_info_menu_container_meta_box', 'container', 'side', 'low');
-	add_meta_box('container-lf-list-meta-box-id', esc_html__('Container LF list', 'text-domain'), 'lf_list_container_meta_box', 'container', 'side', 'low');
-	add_meta_box('container-lf-list-status-meta-box-id', esc_html__('Container LF list Status', 'text-domain'), 'lf_list_container_status_meta_box', 'container', 'side', 'low');
+	add_meta_box('container-lf-list-meta-box-id', esc_html__('Container orders (LF list)', 'text-domain'), 'lf_list_container_meta_box', 'container', 'side', 'low');
+	add_meta_box('container-lf-list-status-meta-box-id', esc_html__('Change order status (LF list)', 'text-domain'), 'lf_list_container_status_meta_box', 'container', 'side', 'low');
 
-	add_meta_box('csv-order-deliveries', esc_html__('Deliveries Orders CSV', 'text-domain'), 'csv_oder_deliveries_render', 'container', 'side', 'low');
-	add_meta_box('csv-invoice-deliveries', esc_html__('Deliveries Invoice CSV', 'text-domain'), 'csv_invoice_deliveries_render', 'container', 'side', 'low');
+	add_meta_box('csv-order-deliveries', esc_html__('Packing list CSV', 'text-domain'), 'csv_oder_deliveries_render', 'container', 'side', 'low');
+	add_meta_box('csv-invoice-deliveries', esc_html__('Commercial invoice CSV', 'text-domain'), 'csv_invoice_deliveries_render', 'container', 'side', 'low');
 	add_meta_box('cintainer-orders', __('Container Orders', 'textdomain'), 'wpdocs_container_orders_callback', 'container', 'normal', 'high');
 	add_meta_box('cintainer-orders-prices', __('Container Orders Prices', 'textdomain'), 'wpdocs_container_orders_prices_callback', 'container', 'normal', 'high');
 
@@ -203,24 +203,30 @@ function deliveries_render_menu_meta_box($meta_id)
 // inputs for deliveries start for container post
 function deliveries_render_menu_container_meta_box($meta_id)
 {
-	$outline = '<label for="title_field" style="width:150px; display:inline-block;">' . esc_html__('Set Deliveries Start', 'text-domain') . '</label>';
+	$outline = '<div class="matrix-side-field"><label for="title_field">' . esc_html__('Deliveries start', 'text-domain') . '</label>';
 	$title_field = get_post_meta($meta_id->ID, 'delivereis_start', true);
-	$outline .= '<input type="text" name="deliveries" id="title_field" class="title_field delivery_start" value="' . esc_attr($title_field) . '" style="width:auto;"/>';
+	$outline .= '<input type="text" name="deliveries" id="title_field" class="title_field delivery_start widefat" value="' . esc_attr($title_field) . '" placeholder="e.g. In transit: ETA week of 11 Jan"/>';
+	$outline .= '<p class="description">Saved with Update.</p></div>';
 
-	$outline .= '<br><br><p><strong>Order Comments</strong></p><p>' . get_post_meta($meta_id->ID, 'order_comment', true) . '</p>';
+	// shown only when there is a comment
+	$order_comment = (string) get_post_meta($meta_id->ID, 'order_comment', true);
+	if (trim($order_comment) !== '') {
+		$outline .= '<div class="matrix-side-field"><span class="matrix-side-label">Order comments</span>' . wp_kses_post(wpautop($order_comment)) . '</div>';
+	}
 	echo $outline;
 }
 
 
 function average_transport_menu_container_meta_box($meta_id)
 {
-	$outline = '<label for="avg_train" style="width:150px; display:inline-block;">' . esc_html__('Set Avg.Train $/m2', 'text-domain') . '</label>';
+	$outline = '<div class="matrix-side-grid"><div class="matrix-side-field"><label for="avg_train">' . esc_html__('Avg. train $/m2', 'text-domain') . '</label>';
 	$avg_train = get_post_meta($meta_id->ID, 'average_train', true);
-	$outline .= '<input type="text" name="avg-train" id="avg_train" class="title_field avg" value="' . esc_attr($avg_train) . '" style="width:auto;"/>';
+	$outline .= '<input type="text" name="avg-train" id="avg_train" class="title_field avg widefat" inputmode="decimal" value="' . esc_attr($avg_train) . '"/></div>';
 
-	$outline .= '<label for="avg_truck" style="width:150px; display:inline-block;">' . esc_html__('Set Avg.Truck $/m2', 'text-domain') . '</label>';
+	$outline .= '<div class="matrix-side-field"><label for="avg_truck">' . esc_html__('Avg. truck $/m2', 'text-domain') . '</label>';
 	$avg_truck = get_post_meta($meta_id->ID, 'average_truck', true);
-	$outline .= '<input type="text" name="avg-truck" id="avg_truck" class="title_field avg" value="' . esc_attr($avg_truck) . '" style="width:auto;"/></br>';
+	$outline .= '<input type="text" name="avg-truck" id="avg_truck" class="title_field avg widefat" inputmode="decimal" value="' . esc_attr($avg_truck) . '"/></div></div>';
+	$outline .= '<p class="description">Saved automatically 2 seconds after typing. <span id="avg-saved-status" class="matrix-save-status" aria-live="polite"></span></p>';
 
 	$outline .= "<script>
                 var timer = null;
@@ -242,10 +248,18 @@ function average_transport_menu_container_meta_box($meta_id)
                         'container_id': " . $meta_id->ID . ",
                     };
                     // We can also pass the url value separately from ajaxurl for front end AJAX implementations
+                    jQuery('#avg-saved-status').removeClass('is-saved').text('Saving...');
                     jQuery.post('/wp-admin/admin-ajax.php', data, function(response) {
                         console.log(response);
-                        jQuery( '#average-transport-container-meta-box-id .inside' )
-                        .append( '<p><b>Avgs. Saved!</b></p>' );
+                        if (response && response.success === false) {
+                            jQuery('#avg-saved-status').removeClass('is-saved').text('Not saved, try again');
+                            return;
+                        }
+                        var now = new Date();
+                        jQuery('#avg-saved-status').addClass('is-saved')
+                        .text('Saved at ' + ('0' + now.getHours()).slice(-2) + ':' + ('0' + now.getMinutes()).slice(-2));
+                    }).fail(function () {
+                        jQuery('#avg-saved-status').removeClass('is-saved').text('Not saved, try again');
                     });
                 }
             </script>";
@@ -257,7 +271,9 @@ function average_transport_menu_container_meta_box($meta_id)
 function csv_oder_deliveries_render($meta_id)
 {
 	matrix_container_csv_box_render($meta_id->ID, array(
-		'label'       => esc_html__('Upload CSV Delivery Orders', 'text-domain'),
+		'label'       => esc_html__('Packing list', 'text-domain'),
+		'read_label'  => 'Read packing list',
+		'data_keys'   => array('csv_orders_array', 'csv_orders_array_repair'),
 		'meta_key'    => 'csv_upload_path',
 		'file_input'  => 'CSVUpload',
 		'read_id'     => 'CSVUpload',
@@ -273,7 +289,9 @@ function csv_oder_deliveries_render($meta_id)
 function csv_invoice_deliveries_render($meta_id)
 {
 	matrix_container_csv_box_render($meta_id->ID, array(
-		'label'       => esc_html__('Upload CSV Delivery Invoice', 'text-domain'),
+		'label'       => esc_html__('Commercial invoice', 'text-domain'),
+		'read_label'  => 'Read invoice',
+		'data_keys'   => array('csv_orders_invoice_array'),
 		'meta_key'    => 'csv_upload_path_invoice',
 		'file_input'  => 'CSVUploadInvoice',
 		'read_id'     => 'CSVUploadInvoice',
@@ -281,7 +299,7 @@ function csv_invoice_deliveries_render($meta_id)
 		'message_id'  => 'csv-invoice-message',
 		'endpoint'    => '/wp-content/themes/storefront-child/ajax/csv-container-compare-invoice.php',
 		'reload_read' => true,
-		'reset_confirm' => 'Reset the invoice CSV? The uploaded file link is removed. The figures already read stay until a new invoice file is uploaded and read.',
+		'reset_confirm' => 'Reset the invoice CSV? The uploaded file link and the figures read from it are removed; upload the file again to compare.',
 	));
 }
 
@@ -291,23 +309,32 @@ function csv_invoice_deliveries_render($meta_id)
  * The endpoint reads the file path from the container meta; a failed request is shown in the box.
  *
  * @param int   $container_id Container post ID.
- * @param array $args         label, meta_key, file_input, read_id, reset_id, message_id, endpoint, reload_read, reset_confirm.
+ * @param array $args         label, meta_key, file_input, read_id, reset_id, message_id, endpoint, reload_read, reset_confirm,
+ *                            read_label, data_keys (meta keys of the figures read, for the state line).
  */
 function matrix_container_csv_box_render($container_id, $args)
 {
 	$csv_path = get_post_meta($container_id, $args['meta_key'], true);
 
-	echo '<label style="width:150px; display:inline-block;">' . $args['label'] . '</label>';
+	$state = matrix_container_csv_state($container_id, $args['meta_key'], isset($args['data_keys']) ? $args['data_keys'] : array());
+	$read_label = isset($args['read_label']) ? $args['read_label'] : 'Read CSV';
+
+	echo '<div class="matrix-csv-box">';
+	echo '<span class="matrix-csv-state is-' . esc_attr($state['state']) . '"><span class="matrix-csv-state-dot" aria-hidden="true"></span>' . esc_html($state['label']) . '</span>';
 	if ($csv_path != '') {
-		echo '<p style="word-break:break-all;margin:4px 0;">' . esc_html(basename($csv_path)) . '</p>';
+		echo '<p class="matrix-csv-file"><span class="dashicons dashicons-media-spreadsheet" aria-hidden="true"></span>' . esc_html(basename($csv_path)) . '</p>';
 		echo '<div class="matrix-csv-actions">';
-		echo '<button type="button" id="' . esc_attr($args['read_id']) . '" class="button button-primary">Read CSV</button> ';
-		echo '<button type="button" id="' . esc_attr($args['reset_id']) . '" class="button-link button-link-delete">Reset CSV</button>';
+		echo '<button type="button" id="' . esc_attr($args['read_id']) . '" class="button button-primary">' . esc_html($read_label) . '</button> ';
+		echo '<button type="button" id="' . esc_attr($args['reset_id']) . '" class="button-link button-link-delete">Reset</button>';
 		echo '</div>';
 	} else {
-		echo '<input type="file" name="' . esc_attr($args['file_input']) . '" accept=".csv">';
+		$input_id = 'matrix-' . sanitize_html_class($args['file_input']);
+		echo '<label class="matrix-side-label" for="' . esc_attr($input_id) . '">' . esc_html($args['label']) . ' CSV file</label>';
+		echo '<input type="file" id="' . esc_attr($input_id) . '" name="' . esc_attr($args['file_input']) . '" accept=".csv">';
+		echo '<p class="description">Choose the file, then click Update to upload it. ' . esc_html($read_label) . ' appears after the upload.</p>';
 	}
-	echo '<div id="' . esc_attr($args['message_id']) . '" style="margin-top:6px;"></div>';
+	echo '<div id="' . esc_attr($args['message_id']) . '" class="matrix-csv-message" aria-live="polite"></div>';
+	echo '</div>';
 	?>
 	<script>
 		jQuery(function ($) {
@@ -321,6 +348,7 @@ function matrix_container_csv_box_render($container_id, $args)
 				'reload_read' => (bool) $args['reload_read'],
 				'reset_confirm' => isset($args['reset_confirm']) ? $args['reset_confirm'] : '',
 			)); ?>;
+			var reloadHint = ' Reload the page to update the tables.';
 
 			function showMessage(text, isError) {
 				$(cfg.message).text(text).css('color', isError ? '#b32d2e' : '#007017');
@@ -345,6 +373,10 @@ function matrix_container_csv_box_render($container_id, $args)
 					showMessage(text, false);
 					if (reload) {
 						setTimeout(function () { location.reload(); }, 500);
+					} else {
+						// the tables below were built before this read: offer the reload instead of showing stale figures
+						$(cfg.message).append(document.createTextNode(reloadHint + ' '))
+							.append($('<a href="#">Reload now</a>').on('click', function (e) { e.preventDefault(); location.reload(); }));
 					}
 				}).fail(function (xhr) {
 					var res = xhr.responseJSON;

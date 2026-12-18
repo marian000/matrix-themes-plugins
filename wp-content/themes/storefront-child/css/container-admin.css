@@ -77,7 +77,7 @@
 	border-top: 0;
 }
 
-.post-type-container .matrix-ctable-prices tbody tr:not(.matrix-group-start) td:first-child {
+.post-type-container .matrix-ctable-prices tbody tr:not(.matrix-group-start):not(.matrix-group-head) td:first-child {
 	color: #a7aaad;
 }
 
@@ -296,6 +296,420 @@
 	margin-top: 6px;
 }
 
+/* ---------- Report-page look (Frame Type Statistics, includes/templates/mx-report-styles.php) ---------- */
+
+/* meta boxes as cards */
+.post-type-container #poststuff .postbox {
+	border-color: #dcdcde;
+	border-radius: 10px;
+	box-shadow: 0 1px 2px rgba(0, 0, 0, .04);
+}
+
+.post-type-container #poststuff .postbox .postbox-header {
+	border-bottom-color: #f0f0f1;
+	border-radius: 10px 10px 0 0;
+}
+
+.post-type-container #poststuff .postbox .postbox-header h2.hndle {
+	padding: 12px 16px;
+	font-size: 14px;
+	font-weight: 600;
+	color: #1d2327;
+}
+
+.post-type-container #poststuff #normal-sortables .postbox .postbox-header h2.hndle {
+	font-size: 15px;
+}
+
+.post-type-container #poststuff .postbox.closed .postbox-header {
+	border-bottom: 0;
+	border-radius: 10px;
+}
+
+/* table headers as on the report pages */
+.post-type-container .matrix-ctable thead th {
+	color: #646970;
+	font-size: 11px;
+	letter-spacing: .04em;
+	text-transform: uppercase;
+}
+
+/* summary panel: #poststuff h2 rules are more specific than the report styles */
+.post-type-container #matrix-container-summary {
+	margin: 16px 0 0;
+}
+
+.post-type-container #poststuff #matrix-container-summary .mx-gp-card-head h2 {
+	margin: 0;
+	padding: 0;
+	font-size: 15px;
+	font-weight: 600;
+	line-height: 1.4;
+}
+
+.post-type-container #matrix-container-summary .mx-gp-summary {
+	grid-template-columns: minmax(0, 1fr) minmax(0, 1fr);
+	margin-bottom: 16px;
+}
+
+.post-type-container #matrix-container-summary > .mx-gp-card {
+	margin-bottom: 4px;
+}
+
+.post-type-container #matrix-container-summary .mx-gp-kpi-value small {
+	margin-left: 2px;
+}
+
+.post-type-container .matrix-kpi-note {
+	font-weight: 400;
+	letter-spacing: 0;
+	text-transform: none;
+	color: #a7aaad;
+}
+
+.post-type-container .matrix-summary-bar {
+	padding: 12px 20px;
+}
+
+.post-type-container .matrix-summary-links {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px;
+}
+
+.post-type-container .matrix-summary-links .mx-gp-ghost {
+	text-decoration: none;
+}
+
+/* difference as a pill: the comparison colours of the tables */
+.post-type-container .matrix-diff-pill {
+	display: inline-block;
+	padding: 1px 8px;
+	border-radius: 999px;
+	font-variant-numeric: tabular-nums;
+	color: #1d2327;
+	background: #f0f0f1;
+}
+
+.post-type-container .matrix-diff-pill.positive {
+	background: #c6ffb3;
+}
+
+.post-type-container .matrix-diff-pill.negative {
+	background: #ffb3b3;
+}
+
+.post-type-container .matrix-diff-pill.nocsv {
+	color: #8c8f94;
+	background: transparent;
+}
+
+/* CSV state: dot + text */
+.post-type-container .matrix-csv-states {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 8px 20px;
+}
+
+.post-type-container .matrix-csv-state {
+	display: inline-flex;
+	align-items: center;
+	gap: 6px;
+	font-size: 13px;
+	color: #50575e;
+}
+
+.post-type-container .matrix-csv-state-dot {
+	width: 8px;
+	height: 8px;
+	border-radius: 50%;
+	background: #a7aaad;
+}
+
+.post-type-container .matrix-csv-state.is-read .matrix-csv-state-dot {
+	background: #00a32a;
+}
+
+.post-type-container .matrix-csv-state.is-uploaded .matrix-csv-state-dot,
+.post-type-container .matrix-csv-state.is-stale .matrix-csv-state-dot {
+	background: #dba617;
+}
+
+/* ---------- Table toolbar (filters, search) ---------- */
+
+.post-type-container .matrix-table-toolbar {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 10px 16px;
+	margin: 4px 0 12px;
+}
+
+.post-type-container .matrix-table-toolbar .mx-gp-presets {
+	margin: 0;
+}
+
+.post-type-container .matrix-table-toolbar .mx-gp-preset[disabled] {
+	opacity: .45;
+	cursor: default;
+}
+
+.post-type-container .matrix-pill-count {
+	margin-left: 2px;
+	opacity: .7;
+	font-variant-numeric: tabular-nums;
+}
+
+.post-type-container .matrix-toolbar-right {
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 8px;
+}
+
+.post-type-container .matrix-table-search,
+.post-type-container .matrix-table-select {
+	min-height: 30px;
+	border: 1px solid #dcdcde;
+	border-radius: 6px;
+	font-size: 12px;
+}
+
+.post-type-container .matrix-table-search {
+	width: 190px;
+	padding: 0 10px;
+}
+
+.post-type-container .matrix-table-count {
+	color: #646970;
+	font-size: 12px;
+	white-space: nowrap;
+}
+
+/* ---------- Prices: order header rows (js/container-admin.js) ---------- */
+
+.post-type-container .matrix-ctable-prices tbody tr.matrix-group-head td {
+	position: static;
+	max-width: none;
+	padding: 8px 10px;
+	border-top: 2px solid #c3c4c7;
+	border-bottom: 1px solid #e2e4e7;
+	color: #1d2327;
+	font-size: 13px;
+}
+
+.post-type-container .matrix-ctable-prices tbody tr.matrix-group-head:first-child td {
+	border-top: 0;
+}
+
+.post-type-container .matrix-ctable-prices.matrix-grouped tbody tr.matrix-group-start:not(.matrix-group-head) td {
+	border-top: 0;
+}
+
+.post-type-container .matrix-group-toggle {
+	display: inline-flex;
+	align-items: center;
+	gap: 8px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: #1d2327;
+	font: inherit;
+	text-align: left;
+	cursor: pointer;
+}
+
+.post-type-container .matrix-group-toggle .dashicons {
+	color: #646970;
+	transition: transform .15s ease;
+}
+
+.post-type-container tr.matrix-group-head.is-open .matrix-group-toggle .dashicons {
+	transform: rotate(90deg);
+}
+
+.post-type-container .matrix-group-toggle:focus-visible {
+	outline: 2px solid #2271b1;
+	outline-offset: 2px;
+}
+
+.post-type-container .matrix-group-label {
+	font-weight: 600;
+}
+
+.post-type-container .matrix-group-meta {
+	color: #646970;
+	font-size: 12px;
+}
+
+.post-type-container .matrix-group-inner {
+	position: sticky;
+	left: 10px;
+	display: flex;
+	flex-wrap: wrap;
+	align-items: center;
+	justify-content: space-between;
+	gap: 6px 16px;
+	box-sizing: border-box;
+	width: calc(var(--matrix-wrap-width, 100%) - 20px);
+	max-width: 100%;
+}
+
+.post-type-container .matrix-group-totals {
+	display: inline-flex;
+	flex-wrap: wrap;
+	align-items: center;
+	gap: 14px;
+	font-variant-numeric: tabular-nums;
+}
+
+.post-type-container .matrix-group-totals em {
+	margin-right: 2px;
+	color: #646970;
+	font-size: 11px;
+	font-style: normal;
+	letter-spacing: .04em;
+	text-transform: uppercase;
+}
+
+.post-type-container .matrix-flag {
+	padding: 0 6px;
+	border: 1px solid #dba617;
+	border-radius: 3px;
+	color: #6b4f00;
+	font-size: 11px;
+	font-weight: 600;
+	line-height: 18px;
+}
+
+/* the order name is in the header: hide the repeated one on the item rows */
+.post-type-container .matrix-ctable-prices.matrix-grouped tbody tr:not(.matrix-group-head) td:first-child {
+	color: transparent;
+}
+
+.post-type-container .matrix-ctable-prices.matrix-grouped tbody tr:not(.matrix-group-head) td:first-child .matrix-badge {
+	display: none;
+}
+
+/* ---------- Sidebar boxes ---------- */
+
+.post-type-container .matrix-side-field {
+	margin: 0 0 12px;
+}
+
+.post-type-container .matrix-side-field:last-child {
+	margin-bottom: 0;
+}
+
+.post-type-container .matrix-side-field label,
+.post-type-container .matrix-side-label {
+	display: block;
+	margin: 0 0 4px;
+	color: #646970;
+	font-size: 11px;
+	font-weight: 600;
+	letter-spacing: .04em;
+	text-transform: uppercase;
+}
+
+.post-type-container .matrix-side-label strong {
+	color: #1d2327;
+	font-size: 13px;
+	letter-spacing: 0;
+}
+
+.post-type-container .matrix-side-grid {
+	display: grid;
+	grid-template-columns: 1fr 1fr;
+	gap: 10px;
+}
+
+.post-type-container .matrix-side-inline {
+	display: flex;
+	gap: 8px;
+	margin-top: 8px;
+}
+
+.post-type-container .matrix-side-inline select {
+	flex: 1;
+	min-width: 0;
+}
+
+.post-type-container #poststuff .postbox .description {
+	margin: 6px 0 0;
+	color: #646970;
+	font-size: 12px;
+}
+
+.post-type-container .matrix-save-status {
+	font-weight: 600;
+}
+
+.post-type-container .matrix-save-status.is-saved {
+	color: #007017;
+}
+
+.post-type-container .matrix-chips {
+	display: flex;
+	flex-wrap: wrap;
+	gap: 4px;
+	max-height: 150px;
+	margin: 0 0 12px;
+	overflow-y: auto;
+}
+
+.post-type-container .matrix-chip {
+	padding: 0 6px;
+	border: 1px solid #dcdcde;
+	border-radius: 4px;
+	background: #f6f7f7;
+	color: #1d2327;
+	font-size: 12px;
+	line-height: 20px;
+	text-decoration: none;
+	font-variant-numeric: tabular-nums;
+}
+
+.post-type-container a.matrix-chip:hover,
+.post-type-container a.matrix-chip:focus {
+	border-color: #2271b1;
+	color: #2271b1;
+}
+
+.post-type-container .matrix-chip.is-deleted {
+	color: #8c8f94;
+	text-decoration: line-through;
+}
+
+.post-type-container .matrix-csv-box .matrix-csv-state {
+	margin-bottom: 6px;
+}
+
+.post-type-container .matrix-csv-file {
+	display: flex;
+	gap: 4px;
+	margin: 0 0 8px;
+	word-break: break-all;
+	font-size: 12px;
+}
+
+.post-type-container .matrix-csv-file .dashicons {
+	flex: none;
+	color: #646970;
+}
+
+.post-type-container .matrix-csv-message {
+	margin-top: 6px;
+}
+
+@media (max-width: 1280px) {
+	.post-type-container #matrix-container-summary .mx-gp-summary {
+		grid-template-columns: 1fr;
+	}
+
+}
+
 /* ---------- Print: whole tables, no scroll region, no sticky parts ---------- */
 
 @media print {
@@ -309,5 +723,14 @@
 	.post-type-container .matrix-ctable tfoot th,
 	.post-type-container .matrix-ctable tfoot td {
 		position: static;
+	}
+
+	.post-type-container .matrix-table-toolbar,
+	.post-type-container .matrix-summary-links {
+		display: none;
+	}
+
+	.post-type-container .matrix-ctable tbody tr[hidden] {
+		display: table-row !important; /* Bootstrap reboot: [hidden] { display: none !important } */
 	}
 }

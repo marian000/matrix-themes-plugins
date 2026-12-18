@@ -30,6 +30,11 @@ $type_repair = false;
 
 if ($is_reset) {
     delete_post_meta($container_id, 'csv_upload_path_invoice');
+    // the figures read from the old file go too (as for the packing list), otherwise Container Orders Prices,
+    // Containers Info and the containers list keep showing the old invoice
+    foreach (array('csv_orders_invoice_array', 'csv_invoice_read', 'csv_LFs_array', 'csv_LFRs_array') as $csv_meta_key) {
+        delete_post_meta($container_id, $csv_meta_key);
+    }
     wp_send_json_success(array('message' => 'CSV reset.'));
 }
 

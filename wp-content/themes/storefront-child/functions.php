@@ -145,6 +145,8 @@ function custom_matrix_scripts_admin($hook)
 	if (($hook === 'post.php' || $hook === 'post-new.php') && $typenow === 'container') {
 		$container_css = get_stylesheet_directory() . '/css/container-admin.css';
 		wp_enqueue_style('matrix-container-admin', get_stylesheet_directory_uri() . '/css/container-admin.css', array('bootstrap5-style'), file_exists($container_css) ? filemtime($container_css) : null);
+		$container_js = get_stylesheet_directory() . '/js/container-admin.js';
+		wp_enqueue_script('matrix-container-admin', get_stylesheet_directory_uri() . '/js/container-admin.js', array(), file_exists($container_js) ? filemtime($container_js) : null, true);
 	}
 
 	// Only enqueue on the 'order_repair' post type admin page

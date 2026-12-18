@@ -2,7 +2,6 @@
 
 $container_orders = get_post_meta($meta_id->ID, 'container_orders', true);
 
-echo 'orders: ';
 //print_r($container_orders);
 
 // Orders already allocated to this container: LF numbers from _order_number, LFR numbers for repairs
@@ -20,30 +19,39 @@ if (!empty($container_orders_ids)) {
 	), OBJECT_K);
 
 	$container_orders_labels = array();
+	$container_orders_chips = array();
 	foreach ($container_orders_ids as $container_order_id) {
+		$deleted = false;
 		if (!isset($container_orders_rows[$container_order_id])) {
-			$container_orders_labels[] = '#' . $container_order_id . ' (deleted)';
+			$label = '#' . $container_order_id . ' (deleted)';
+			$deleted = true;
 		} elseif ($container_orders_rows[$container_order_id]->post_type === 'order_repair') {
-			$container_orders_labels[] = $container_orders_rows[$container_order_id]->repair_number !== null && $container_orders_rows[$container_order_id]->repair_number !== '' ? 'LFR' . $container_orders_rows[$container_order_id]->repair_number : 'Repair #' . $container_order_id;
+			$label = $container_orders_rows[$container_order_id]->repair_number !== null && $container_orders_rows[$container_order_id]->repair_number !== '' ? 'LFR' . $container_orders_rows[$container_order_id]->repair_number : 'Repair #' . $container_order_id;
 		} elseif ($container_orders_rows[$container_order_id]->order_number !== null && $container_orders_rows[$container_order_id]->order_number !== '') {
-			$container_orders_labels[] = 'LF0' . $container_orders_rows[$container_order_id]->order_number;
+			$label = 'LF0' . $container_orders_rows[$container_order_id]->order_number;
 		} else {
-			$container_orders_labels[] = '#' . $container_order_id;
+			$label = '#' . $container_order_id;
 		}
+		$container_orders_labels[] = $label;
+		$container_orders_chips[] = $deleted
+			? '<span class="matrix-chip is-deleted">' . esc_html($label) . '</span>'
+			: '<a class="matrix-chip" href="' . esc_url(admin_url('post.php?post=' . (int) $container_order_id . '&action=edit')) . '">' . esc_html($label) . '</a>';
 	}
-	echo '<strong>' . count($container_orders_labels) . '</strong>';
-	echo '<div id="container-lf-allocated" style="max-height: 150px; overflow-y: auto;">' . esc_html(implode(', ', $container_orders_labels)) . '</div>';
+	echo '<span class="matrix-side-label">In this container <strong>' . count($container_orders_labels) . '</strong></span>';
+	echo '<div id="container-lf-allocated" class="matrix-chips">' . implode(' ', $container_orders_chips) . '</div>';
 } else {
-	echo '<strong>0</strong>';
+	echo '<span class="matrix-side-label">In this container <strong>0</strong></span>';
 }
 
 $outline = '';
-$outline .= '<br/><textarea name="listLF" id="lf-list"></textarea>';
+$outline .= '<label class="matrix-side-label" for="lf-list">Add orders</label>';
+$outline .= '<textarea name="listLF" id="lf-list" class="widefat" rows="3" placeholder="LF026210, LF026239 ... (comma, space or one per line)"></textarea>';
+$outline .= '<p class="description">An order already in another container is moved to this one.</p>';
 
 $outline .= '<div id="wait-sync-lfs" style="display: none;">Waiting to Load...</div>';
 $outline .= '<div id="wait-sync-done-lfs" style="display: none;">Loading Done</div>';
 $outline .= '<div id="result-sync-lfs" style="display: none;"></div>';
-$outline .= '<br/><br/><button type="button" id="conteiner-load-lf" class="btn btn-primary" data-id="'.$meta_id->ID.'">Load LF-s list</button>';
+$outline .= '<p><button type="button" id="conteiner-load-lf" class="button button-primary" data-id="'.$meta_id->ID.'">Add to container</button></p>';
 
 $outline .= "<script>
                 jQuery('button#conteiner-load-lf').click(function(){

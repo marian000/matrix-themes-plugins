@@ -1546,7 +1546,7 @@ update_post_meta(get_the_id(), 'customers_orders_invoice', $customers_orders);
 $email_body .= '
     </tbody>
     <tfoot>
-    <tr class="matrix-total-row">
+    <tr class="matrix-total-row" data-total="' . esc_attr(round($payment_order, 2)) . '" data-csv-total="' . (empty($csv_orders_array) ? '' : esc_attr(round($payment_order_csv, 2))) . '">
         <th scope="row">Full Payment</th>
         <td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td><td></td>
         <td>' . matrix_container_money($payment_order) . '</td><td>' . (empty($csv_orders_array) ? '<span class="matrix-no-csv">No CSV</span>' : matrix_container_money($payment_order_csv) . ' <span class="matrix-muted">CSV</span>') . '</td><td></td>

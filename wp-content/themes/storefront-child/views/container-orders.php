@@ -199,6 +199,14 @@ if (isset($csv_orders_array['']) || isset($csv_orders_array_repair[''])) {
 
 $sum_dolar_conatainer = 0;
 $sum_conatainer = 0;
+// display only: footer SQM / cartons and the counts of the summary panel (includes/container-display.php)
+$sum_sqm_container = 0;
+$sum_csv_sqm_container = 0;
+$sum_cartons_container = 0;
+$count_orders = 0;
+$count_repairs = 0;
+$count_extra = 0;
+$count_unresolved = 0;
 ?>
 <div class="matrix-ctable-wrap" tabindex="0" role="region" aria-label="Container orders">
     <table id="container-orders-table" class="matrix-ctable matrix-ctable-orders">
@@ -227,6 +235,20 @@ $sum_conatainer = 0;
             $totals = $order ? matrix_container_orders_row_totals($order, $row['repair_id']) : array('sqm' => 0, 'usd' => 0, 'gbp' => 0);
             $sum_dolar_conatainer += $totals['usd'];
             $sum_conatainer += $totals['gbp'];
+            $sum_sqm_container += $totals['sqm'];
+            if ($row['csv_sqm'] !== null) {
+                $sum_csv_sqm_container += floatval(str_replace(',', '', $row['csv_sqm']));
+            }
+            $sum_cartons_container += floatval($row['csv_cartons']);
+            if ($row['type'] === 'unknown') {
+                $count_unresolved++;
+            } elseif ($row['extra']) {
+                $count_extra++;
+            } elseif ($row['type'] === 'repair') {
+                $count_repairs++;
+            } elseif ($row['type'] === 'order') {
+                $count_orders++;
+            }
 
             // CSV read but the order is not in it: compare with 0 (the factory did not list it); no CSV yet: no comparison
             $diff_sqm = null;
@@ -248,7 +270,7 @@ $sum_conatainer = 0;
 
             $date_modified = $order ? $order->get_date_modified() : null;
             ?>
-            <tr<?php echo $row['extra'] ? ' class="matrix-row-extra"' : ''; ?>>
+            <tr<?php echo $row['extra'] ? ' class="matrix-row-extra"' : ''; ?> data-status="<?php echo $order ? esc_attr($order->get_status()) : ''; ?>">
                 <td>
                     <?php if ($row['link']) { ?>
                         <a href="<?php echo esc_url(admin_url('post.php?post=' . (int) $row['link'] . '&action=edit')); ?>"><?php echo esc_html($row['label']); ?></a>
@@ -279,14 +301,22 @@ $sum_conatainer = 0;
 
         </tbody>
         <tfoot>
-        <tr class="matrix-total-row">
+        <tr class="matrix-total-row"
+            data-orders="<?php echo (int) $count_orders; ?>"
+            data-repairs="<?php echo (int) $count_repairs; ?>"
+            data-extra="<?php echo (int) $count_extra; ?>"
+            data-unresolved="<?php echo (int) $count_unresolved; ?>"
+            data-sqm="<?php echo esc_attr(round($sum_sqm_container, 2)); ?>"
+            data-csv-sqm="<?php echo $csv_read ? esc_attr(round($sum_csv_sqm_container, 2)) : ''; ?>"
+            data-usd="<?php echo esc_attr(round($sum_dolar_conatainer, 2)); ?>"
+            <?php if (!current_user_can('china_admin')) { ?>data-gbp="<?php echo esc_attr(round($sum_conatainer, 2)); ?>"<?php } ?>>
             <th scope="row">Total</th>
             <td></td>
             <td></td>
             <td></td>
-            <td></td>
-            <td></td>
-            <td></td>
+            <td><?php echo number_format($sum_sqm_container, 2); ?></td>
+            <td><?php echo $csv_read ? number_format($sum_csv_sqm_container, 2) : ''; ?></td>
+            <td><?php echo $csv_read ? esc_html(round($sum_cartons_container, 2)) : ''; ?></td>
             <td></td>
             <td><?php echo matrix_container_money($sum_dolar_conatainer); ?></td>
             <?php if (!current_user_can('china_admin')) { ?>

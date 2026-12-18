@@ -2,26 +2,35 @@
 
 $container_orders = get_post_meta($meta_id->ID, 'container_orders_status', true);
 
-echo 'orders: ';
 //print_r($container_orders);
 
 $outline = '';
-$outline .= '<br/><textarea name="listStatusLF" id="lf-list-status"></textarea>';
+$outline .= '<label class="matrix-side-label" for="lf-list-status">Orders</label>';
+$outline .= '<textarea name="listStatusLF" id="lf-list-status" class="widefat" rows="3" placeholder="LF026210, LF026239 ... (comma, space or one per line)"></textarea>';
 
 // statuses  Processing; In Production; Completed;
-$outline .= '<select name="statusSelected" id="lf-list-status-selected">
+$outline .= '<div class="matrix-side-inline"><label class="screen-reader-text" for="lf-list-status-selected">New status</label><select name="statusSelected" id="lf-list-status-selected">
 															<option value="processing">Processing</option>
 															<option value="inproduction">In Production</option>
 															<option value="completed">Completed</option>	
 </select>';
 
+$outline .= '<button type="button" id="conteiner-load-lf-status" class="button button-primary" data-id="'.$meta_id->ID.'">Change status</button></div>';
+$outline .= '<p class="description">Changes the status of the orders listed, whichever container they are in.</p>';
 $outline .= '<div id="wait-sync-lfs-status" style="display: none;">Waiting to Load...</div>';
 $outline .= '<div id="wait-sync-done-lfs-status" style="display: none;">Loading Done</div>';
 $outline .= '<div id="result-sync-lfs-status" style="display: none;"></div>';
-$outline .= '<br/><br/><button type="button" id="conteiner-load-lf-status" class="btn btn-primary" data-id="'.$meta_id->ID.'">Change LF-s status list</button>';
 
 $outline .= "<script>
                 jQuery('button#conteiner-load-lf-status').click(function(){
+                    var refs = jQuery.trim(jQuery('#lf-list-status').val()).split(/[\\s,]+/).filter(function (ref) { return ref !== ''; });
+                    if (!refs.length) {
+                        jQuery('#result-sync-lfs-status').css('color', '#b32d2e').text('Enter at least one order number.').show();
+                        return;
+                    }
+                    if (!window.confirm('Change ' + refs.length + ' order(s) to \\u201c' + jQuery('#lf-list-status-selected option:selected').text() + '\\u201d?')) {
+                        return;
+                    }
                     console.log('sync start');
                     jQuery('#wait-sync-done-lfs-status').hide();
                     jQuery('#result-sync-lfs-status').hide().css('color', '').text('');

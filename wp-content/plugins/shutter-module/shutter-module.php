@@ -78,7 +78,6 @@ function shutter_table_attributes()
 }
 
 
-add_action('init', 'shutter_table_attributes');
 
 //Insert table shutter attributes names
 function shutter_table_names()
@@ -120,7 +119,6 @@ function shutter_table_names()
 }
 
 
-add_action('init', 'shutter_table_names');
 
 //Insert table shutter attributes values
 function shutter_table_property_values()
@@ -159,7 +157,6 @@ function shutter_table_property_values()
 }
 
 
-add_action('init', 'shutter_table_property_values');
 
 //Insert table shutter attributes fields
 function shutter_table_property_fields()
@@ -187,7 +184,31 @@ function shutter_table_property_fields()
 }
 
 
-add_action('init', 'shutter_table_property_fields');
+/**
+ * Schema version of the shutter tables. Bump it when a CREATE TABLE above changes,
+ * so dbDelta() runs once on the next request after the upload. Keep it a string
+ * (e.g. '2'): the saved option comes back as a string and is compared with ===.
+ */
+define('SHUTTER_DB_VERSION', '1');
+
+/**
+ * Create or update the shutter tables only when the schema version changes.
+ *
+ * dbDelta() used to run for the four tables on every request (init), which loads
+ * wp-admin/includes/upgrade.php and queries the table structure each time.
+ */
+function shutter_maybe_update_tables()
+{
+	if (get_option('shutter_db_version') === SHUTTER_DB_VERSION) {
+		return;
+	}
+	shutter_table_attributes();
+	shutter_table_names();
+	shutter_table_property_values();
+	shutter_table_property_fields();
+	update_option('shutter_db_version', SHUTTER_DB_VERSION, true);
+}
+add_action('init', 'shutter_maybe_update_tables');
 
 /**
  * Plugin style and script enqueue

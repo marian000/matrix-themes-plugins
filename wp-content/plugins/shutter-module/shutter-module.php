@@ -211,6 +211,22 @@ function shutter_maybe_update_tables()
 add_action('init', 'shutter_maybe_update_tables');
 
 /**
+ * Catchers Helpdesk imports emails into tickets on its WP-Cron hook stgh_load_email_hook and
+ * calls post_exists() (stgh_letter_save() in src/mailbox-helpers.php), which is defined only in
+ * wp-admin/includes/post.php. That file used to be loaded on every request as a side effect of
+ * the dbDelta() calls above (upgrade.php loads the admin includes); without it the import stops
+ * with "Call to undefined function post_exists()" (seen on live on 2026-11-30). Load it before
+ * the import runs (priority 1; the helpdesk handler is at 10).
+ */
+function shutter_helpdesk_load_post_exists()
+{
+	if (!function_exists('post_exists')) {
+		require_once ABSPATH . 'wp-admin/includes/post.php';
+	}
+}
+add_action('stgh_load_email_hook', 'shutter_helpdesk_load_post_exists', 1);
+
+/**
  * Plugin style and script enqueue
  */
 function wpse_load_plugin_css()

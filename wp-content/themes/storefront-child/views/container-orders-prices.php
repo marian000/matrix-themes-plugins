@@ -1015,9 +1015,29 @@ if ($container_orders) {
     $results = $wpdb->get_results("select post_id from $wpdb->postmeta where meta_key = 'order-id-original' AND meta_value = $order", ARRAY_A);
 
     //$order = new WC_Order( $order_id );
-    $order = wc_get_order($order);
-    $items = $order->get_items();
-    $order_data = $order->get_data();
+    //$order = wc_get_order($order);
+    //$items = $order->get_items();
+    //$order_data = $order->get_data();
+
+$csv_order_id = $order;
+$order = wc_get_order($csv_order_id);
+
+if (!$order) {
+    echo '<script>';
+    echo 'console.warn("Container Orders Prices: Invalid WooCommerce order ID", '
+        . json_encode([
+            'order_id' => $csv_order_id,
+            'container_id' => $current_container_id
+        ])
+        . ');';
+    echo '</script>';
+
+    continue;
+}
+
+$items = $order->get_items();
+$order_data = $order->get_data();
+
     // echo '<pre>';
     // print_r($order_data);
     // echo '</pre>';

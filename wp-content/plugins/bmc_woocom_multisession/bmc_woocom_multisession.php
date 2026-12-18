@@ -57,7 +57,7 @@ function plugin($key, $alt = '')
 		if (!function_exists('get_plugin_data')) {
 			require_once ABSPATH . 'wp-admin/includes/plugin.php';
 		}
-		$plugin = get_plugin_data(__FILE__, false, false);
+		$plugin = get_plugin_data(__FILE__, false, true);
 	}
 	return (array_key_exists($key, $plugin) ? $plugin[$key] : $alt);
 }

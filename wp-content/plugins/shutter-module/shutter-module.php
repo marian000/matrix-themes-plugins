@@ -256,12 +256,12 @@ function wpse_load_plugin_css()
 		wp_enqueue_script('product-script-custom', $plugin_url . 'js/product-script-custom.js', array('shutter-property-values'), '1.6.4', true);
 	}
 	if (in_array('prodIndividual', $classes)) {
-		wp_enqueue_script('product-script-individual', $plugin_url . 'js/product-script-individual.js', array('shutter-property-values'), '1.6.6', true);
+		wp_enqueue_script('product-script-individual', $plugin_url . 'js/product-script-individual.js', array('shutter-property-values'), '1.6.7', true);
 	}
 
 	// blackout blind
 	if (in_array('prod3', $classes)) {
-		wp_enqueue_script('product3-script-custom', $plugin_url . 'js/product3-script-custom.js', array('shutter-property-values'), '1.6.5', true);
+		wp_enqueue_script('product3-script-custom', $plugin_url . 'js/product3-script-custom.js', array('shutter-property-values'), '1.6.6', true);
 	}
 
 	// batten

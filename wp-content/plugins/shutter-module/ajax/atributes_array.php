@@ -578,7 +578,7 @@ $attributes_csv = array(
 	459 => '41mm 1002M (beaded butt)',
 	460 => '41mm 1004M (beaded butt)',
 	461 => '41mm 1006M (beaded d mould)',
-  462 => 'P4008R',
-  463 => 'Warm White',
+	462 => 'P4008R',
+	463 => 'Warm White',
 	464 => 'Silk White',
 );

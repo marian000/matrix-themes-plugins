@@ -1,35 +1,206 @@
 <!-- Latest compiled and minified CSS -->
 <link rel="stylesheet" href="https://maxcdn.bootstrapcdn.com/bootstrap/3.3.7/css/bootstrap.min.css">
 <?php
+/*
+ * "Container Orders" meta box on the container edit screen.
+ *
+ * One row per order of the container (LF0), then its repairs (LFR), then the orders found in the
+ * packing list CSV but not in the container (green rows). SQM and CSV SQM / cartons per row; $ and £
+ * per row and in the footer (green rows included).
+ */
+
+if (!function_exists('matrix_container_orders_row_totals')) {
+    /**
+     * SQM, $ and £ of one row.
+     *
+     * Order: every item except POS (categories 20, 34). Awning items read awning_sqm /
+     * final_price_china from the order item (the product is a shared dummy), as the order
+     * recalculation does. £ = order subtotal (excl. VAT and shipping).
+     *
+     * Repair ($repair_id > 0): only the repaired items, i.e. the ones with a warranty answer on the
+     * repair; $ only for those not under warranty (same rule as Container Orders Prices); £ = the
+     * GBP value of the repaired items, i.e. their line subtotals on the original order (excl. VAT
+     * and shipping, like the order rows), under warranty or not. A repair saved without warranty
+     * answers counts every item, as before.
+     * Repair post not found ($repair_id === 0): nothing to count.
+     *
+     * @param WC_Order $order     The order (for a repair: the original order).
+     * @param int|null $repair_id null for an order, the repair post ID for a repair.
+     * @return array{sqm: float, usd: float, gbp: float}
+     */
+    function matrix_container_orders_row_totals($order, $repair_id = null)
+    {
+        $totals = array('sqm' => 0.0, 'usd' => 0.0, 'gbp' => 0.0);
+        $repaired_gbp = 0.0;
+        if ($repair_id === 0) {
+            return $totals;
+        }
+
+        $warranty = array();
+        if ($repair_id) {
+            $warranty = get_post_meta($repair_id, 'warranty', true);
+            if (!is_array($warranty)) {
+                $warranty = array();
+            }
+        }
+
+        foreach ($order->get_items() as $item_id => $item) {
+            if ($repair_id && $warranty && !isset($warranty[$item_id])) {
+                continue; // not part of this repair
+            }
+            $product_id = $item->get_product_id();
+            if ($product_id && function_exists('matrix_is_pos_product') && matrix_is_pos_product($product_id)) {
+                continue;
+            }
+            $qty = $item->get_quantity();
+
+            $awning_price = $item->get_meta('final_price_uk', true);
+            if ($awning_price !== '' && $awning_price !== null) {
+                $item_sqm = floatval($item->get_meta('awning_sqm', true));
+                $item_usd = floatval($item->get_meta('final_price_china', true));
+            } else {
+                $item_sqm = floatval(get_post_meta($product_id, 'property_total', true));
+                $item_usd = floatval(get_post_meta($product_id, 'dolar_price', true));
+            }
+
+            $totals['sqm'] += $item_sqm * $qty;
+            $repaired_gbp += floatval($item->get_subtotal());
+            if (!$repair_id || !$warranty || ($warranty[$item_id] ?? '') === 'No') {
+                $totals['usd'] += $item_usd * $qty;
+            }
+        }
+
+        $totals['gbp'] = $repair_id ? $repaired_gbp : floatval($order->get_subtotal());
+
+        return $totals;
+    }
+}
+
 $container_orders = get_post_meta(get_the_id(), 'container_orders', true);
 // container fara comenzi: meta lipseste si get_post_meta() intoarce '' (arsort pe string = fatal pe PHP 8)
 if (!is_array($container_orders)) {
     $container_orders = array();
 }
-//print_r($container_orders);
 arsort($container_orders);
-//print_r($container_orders);
+$container_ids = array_map('intval', $container_orders);
+$current_container_id = get_the_id();
+
+// packing list CSV (ajax/csv-container-compare.php): order ID => SQM / cartons; '' = order number not found on the site
 $csv_orders_array = get_post_meta(get_the_id(), 'csv_orders_array', true);
 $csv_orders_array_cartons = get_post_meta(get_the_id(), 'csv_orders_array_cartons', true);
 $csv_orders_array_repair = get_post_meta(get_the_id(), 'csv_orders_array_repair', true);
 $csv_orders_array_cartons_repair = get_post_meta(get_the_id(), 'csv_orders_array_cartons_repair', true);
-// CSV necitit sau CSV fara reparatii: meta e '' (foreach / array_key_exists pe string)
-if (!is_array($csv_orders_array)) {
-    $csv_orders_array = array();
+foreach (array('csv_orders_array', 'csv_orders_array_cartons', 'csv_orders_array_repair', 'csv_orders_array_cartons_repair') as $csv_var) {
+    if (!is_array($$csv_var)) {
+        $$csv_var = array(); // CSV not read yet, or no line of that type
+    }
 }
-if (!is_array($csv_orders_array_repair)) {
-    $csv_orders_array_repair = array();
+$csv_read = !empty($csv_orders_array) || !empty($csv_orders_array_repair);
+
+/*
+ * Rows: array(type 'order' | 'repair' | 'unknown', edit link post ID, label, WC_Order|null,
+ * repair ID|null, CSV SQM (null = not in the CSV), CSV cartons, extra = green row)
+ */
+$rows = array();
+
+// 1) orders of the container, 2) their repairs (same order as before: all orders, then all repairs)
+$repair_rows = array();
+foreach ($container_orders as $post_id) {
+    $post_id = (int) $post_id;
+    if (get_post_type($post_id) == 'order_repair') {
+        $order_original = (int) get_post_meta($post_id, 'order-id-original', true);
+        $order = wc_get_order($order_original);
+        if (!$order) {
+            continue;
+        }
+        $repair_rows[] = array(
+            'type' => 'repair', 'link' => $post_id, 'label' => 'LFR' . $order->get_order_number(), 'order' => $order,
+            'repair_id' => $post_id,
+            'csv_sqm' => $csv_orders_array_repair[$order_original] ?? null,
+            'csv_cartons' => $csv_orders_array_cartons_repair[$order_original] ?? '',
+            'extra' => false,
+        );
+    } else {
+        $order = wc_get_order($post_id);
+        if (!$order) {
+            continue;
+        }
+        $rows[] = array(
+            'type' => 'order', 'link' => $post_id, 'label' => 'LF0' . $order->get_order_number(), 'order' => $order,
+            'repair_id' => null,
+            'csv_sqm' => $csv_orders_array[$post_id] ?? null,
+            'csv_cartons' => $csv_orders_array_cartons[$post_id] ?? '',
+            'extra' => false,
+        );
+    }
+}
+$rows = array_merge($rows, $repair_rows);
+
+// 3) green rows: in the CSV but not in the container
+foreach ($csv_orders_array as $csv_order_id => $csv_sqm) {
+    if ((int) $csv_order_id <= 0 || in_array((int) $csv_order_id, $container_ids, true)) {
+        continue;
+    }
+    $order = wc_get_order((int) $csv_order_id);
+    if (!$order) {
+        continue;
+    }
+    $rows[] = array(
+        'type' => 'order', 'link' => (int) $csv_order_id, 'label' => 'LF0' . $order->get_order_number(), 'order' => $order,
+        'repair_id' => null,
+        'csv_sqm' => $csv_sqm,
+        'csv_cartons' => $csv_orders_array_cartons[$csv_order_id] ?? '',
+        'extra' => true,
+    );
+}
+global $wpdb;
+foreach ($csv_orders_array_repair as $csv_order_id => $csv_sqm) {
+    if ((int) $csv_order_id <= 0) {
+        continue;
+    }
+    $repair_ids = array_map('intval', $wpdb->get_col($wpdb->prepare(
+        "SELECT post_id FROM $wpdb->postmeta WHERE meta_key = 'order-id-original' AND meta_value = %s",
+        (string) (int) $csv_order_id
+    )));
+    if (array_intersect($repair_ids, $container_ids)) {
+        continue; // the repair is in the container
+    }
+    $order = wc_get_order((int) $csv_order_id);
+    if (!$order) {
+        continue;
+    }
+    // the repair set to this container, else the latest one; 0 = no repair post on the site
+    $repair_id = 0;
+    foreach ($repair_ids as $candidate) {
+        if ((string) get_post_meta($candidate, 'container_id', true) === (string) $current_container_id) {
+            $repair_id = $candidate;
+            break;
+        }
+    }
+    if (!$repair_id && $repair_ids) {
+        $repair_id = max($repair_ids);
+    }
+    $rows[] = array(
+        'type' => 'repair', 'link' => $repair_id ?: (int) $csv_order_id, 'label' => 'LFR' . $order->get_order_number(), 'order' => $order,
+        'repair_id' => $repair_id,
+        'csv_sqm' => $csv_sqm,
+        'csv_cartons' => $csv_orders_array_cartons_repair[$csv_order_id] ?? '',
+        'extra' => true,
+    );
 }
 
-$csv_orders_array_frames_repair = get_post_meta(get_the_id(), 'csv_orders_array_frames_repair', true);
-$csv_orders_array_panels_repair = get_post_meta(get_the_id(), 'csv_orders_array_panels_repair', true);
+// CSV lines whose order number was not found on the site (all under the '' key)
+if (isset($csv_orders_array['']) || isset($csv_orders_array_repair[''])) {
+    $rows[] = array(
+        'type' => 'unknown', 'link' => 0, 'label' => 'Order not found on the site', 'order' => null, 'repair_id' => null,
+        'csv_sqm' => number_format(floatval($csv_orders_array[''] ?? 0) + floatval($csv_orders_array_repair[''] ?? 0), 2, '.', ''),
+        'csv_cartons' => floatval($csv_orders_array_cartons[''] ?? 0) + floatval($csv_orders_array_cartons_repair[''] ?? 0),
+        'extra' => true,
+    );
+}
 
-//echo '<pre>';
-//print_r($csv_orders_array_frames_repair);
-//echo '</pre>';
-//echo '<pre>';
-//print_r($csv_orders_array_panels_repair);
-//echo '</pre>';
+$sum_dolar_conatainer = 0;
+$sum_conatainer = 0;
 ?>
 <div class="clearfix"></div>
 <div class="row container-order">
@@ -79,445 +250,60 @@ $csv_orders_array_panels_repair = get_post_meta(get_the_id(), 'csv_orders_array_
             <tbody>
 
             <?php
-            $sum_dolar_conatainer = 0;
-            $sum_conatainer = 0;
-            $csv_matrix_orders = array();
-            $repair_matrix_orders = array();
-            if ($container_orders) {
-                // print_r($container_orders);
-                foreach ($container_orders as $order_id) {
-                    // if csv order is not in matrix then create an array with orders outside matrix
-//                    print_r($order_id);
-//                    print_r(get_post_type($order_id));
-                    if (get_post_type($order_id) == 'order_repair') {
-                        $order_original = get_post_meta($order_id, 'order-id-original', true);
-                        $order = wc_get_order($order_original);
-                        $repair_matrix_orders[] = $order_id;
-                        // $order_data = $order->get_data();
-                        if (!empty($csv_orders_array) && !array_key_exists($order_original, $csv_orders_array)) {
-                            $csv_matrix_orders[$order_original] = '0';
-                        }
-                    } else {
-                        $order = wc_get_order($order_id);
-//                        if(empty($order)){
-//                            echo 'id order negasit: '.$order_id. ' <br>';
-//                        }
-                        // $order_data = $order->get_data();
-                        if (!empty($csv_orders_array) && !array_key_exists($order_id, $csv_orders_array)) {
-                            $csv_matrix_orders[$order_id] = '0';
-                        }
+            foreach ($rows as $row) {
+                $order = $row['order'];
+                $totals = $order ? matrix_container_orders_row_totals($order, $row['repair_id']) : array('sqm' => 0, 'usd' => 0, 'gbp' => 0);
+                $sum_dolar_conatainer += $totals['usd'];
+                $sum_conatainer += $totals['gbp'];
 
-                        // $order = wc_get_order($order);
-                        // $order_data = $order->get_data();
-                        $full_payment = 0;
-                        $user_id_customer = get_post_meta(get_the_id(), '_customer_user', true);
-                        //echo 'USER ID '.$user_id;
-
-                        $i = 0;
-                        $atributes = get_post_meta(1, 'attributes_array', true);
-                        if ($order) {
-                            $items = $order->get_items();
-
-                            $nr_code_prod = array();
-
-                            foreach ($items as $item_id => $item_data) {
-                                $i++;
-                                // $product = $item_data->get_product();
-                                $product_id = $item_data['product_id'];
-
-                                $nr_g = get_post_meta($product_id, 'counter_g', true);
-                                $nr_t = get_post_meta($product_id, 'counter_t', true);
-                                $nr_b = get_post_meta($product_id, 'counter_b', true);
-                                $nr_c = get_post_meta($product_id, 'counter_c', true);
-
-                                if (!empty($nr_code_prod)) {
-                                    if ($nr_code_prod['g'] < $nr_g) {
-                                        $nr_code_prod['g'] = $nr_g;
-                                    }
-                                    if ($nr_code_prod['t'] < $nr_t) {
-                                        $nr_code_prod['t'] = $nr_t;
-                                    }
-                                    if ($nr_code_prod['b'] < $nr_b) {
-                                        $nr_code_prod['b'] = $nr_b;
-                                    }
-                                    if ($nr_code_prod['c'] < $nr_c) {
-                                        $nr_code_prod['c'] = $nr_c;
-                                    }
-                                } else {
-                                    $nr_code_prod['g'] = $nr_g;
-                                    $nr_code_prod['t'] = $nr_t;
-                                    $nr_code_prod['b'] = $nr_b;
-                                    $nr_code_prod['c'] = $nr_c;
-                                }
-                            }
-                            ?>
-                            <tr>
-                                <td>
-                                    <a href="/wp-admin/post.php?post=<?php echo $order_id; ?>&action=edit">
-                                        <?php if (get_post_type($order_id) == 'order_repair') { ?>
-                                        LFR<?php echo $order->get_order_number(); ?></a>
-                                    <?php }
-                                    else { ?>
-                                        LF0<?php echo $order->get_order_number(); ?></a>
-                                    <?php } ?>
-                                    <!-- LF0<?php echo $order->get_order_number(); ?></a> -->
-                                </td>
-                                <td><?php echo get_post_meta($order->get_id(), 'cart_name', true); ?></td>
-                                <td><?php echo $order->get_date_modified()->date('Y-m-d H:i:s'); ?></td>
-                                <td><?php echo $order->get_status(); ?></td>
-                                <td><?php $sqm_total = 0;
-                                    foreach ($items as $item_id => $item_data) {
-                                        $product_id = $item_data['product_id'];
-                                        $property_total = floatval(get_post_meta($product_id, 'property_total', true));
-                                        $sqm_total = $sqm_total + $property_total * $item_data['quantity'];
-                                    }
-                                    echo number_format($sqm_total, 2);
-
-                                    $diff_sqm = floatval($sqm_total) - floatval(isset($csv_orders_array[$order->get_id()]) ? $csv_orders_array[$order->get_id()] : 0);
-
-                                    $diff_class = '';
-                                    if ($diff_sqm < 0) {
-                                        $diff_class = 'negative';
-                                    } elseif ($diff_sqm > 0) {
-                                        $diff_class = 'positive';
-                                    } else {
-                                        $diff_class = 'neutral';
-                                    } ?>
-                                </td>
-                                <td><?php echo isset($csv_orders_array[$order->get_id()]) ? $csv_orders_array[$order->get_id()] : ''; ?></td>
-                                <td>
-                                    <?php echo isset($csv_orders_array_cartons[$order->get_id()]) ? $csv_orders_array_cartons[$order->get_id()] : ''; ?>
-                                </td>
-                                <td class="csv-diff-sum <?php echo $diff_class; ?>"><?php
-                                    echo number_format($diff_sqm, 2);
-                                    ?>
-                                </td>
-                                <td>
-                                    $<?php $sum_total = 0;
-                                    foreach ($items as $item_id => $item_data) {
-                                        $product_id = $item_data['product_id'];
-                                        $qty = $item_data['quantity'];
-                                        $dolar_price = floatval(get_post_meta($product_id, 'dolar_price', true));
-
-                                        $sum_total = $sum_total + $dolar_price * $qty;
-                                    }
-                                    $sum_dolar_conatainer = $sum_dolar_conatainer + $sum_total;
-                                    echo number_format($sum_total, 2); ?>
-                                </td>
-                                <?php if (!current_user_can('china_admin')) { ?>
-                                    <td>
-                                        £<?php echo number_format($order->get_subtotal(), 2); ?></td>
-                                    <?php
-                                }
-                                $sum_conatainer = $sum_conatainer + $order->get_subtotal();
-                                ?>
-                            </tr>
-
-                            <?php
-                        }
-                    }
-
+                // CSV read but the order is not in it: compare with 0 (the factory did not list it); no CSV yet: no comparison
+                $diff_sqm = null;
+                if ($row['csv_sqm'] !== null) {
+                    // str_replace: containers read before 2026-12-18 hold "1,234.50"
+                    $diff_sqm = round($totals['sqm'], 2) - round(floatval(str_replace(',', '', $row['csv_sqm'])), 2);
+                } elseif ($csv_read) {
+                    $diff_sqm = round($totals['sqm'], 2);
+                }
+                $diff_class = 'neutral';
+                if ($diff_sqm !== null && round($diff_sqm, 2) < 0) {
+                    $diff_class = 'negative';
+                } elseif ($diff_sqm !== null && round($diff_sqm, 2) > 0) {
+                    $diff_class = 'positive';
                 }
 
-                foreach ($repair_matrix_orders as $index => $order_id) {
-
-                    // if csv order is not in matrix then create an array with orders outside matrix
-
-                    if (get_post_type($order_id) == 'order_repair') {
-                        $order_original = get_post_meta($order_id, 'order-id-original', true);
-                        $order = wc_get_order($order_original);
-                        $repair_matrix_orders[] = $order_id;
-                        // $order_data = $order->get_data();
-                        if (!empty($csv_orders_array) && !array_key_exists($order_original, $csv_orders_array_repair)) {
-                            $csv_matrix_orders[$order_original] = '0';
-
-                        }
-
-                        // $order = wc_get_order($order);
-                        // $order_data = $order->get_data();
-                        $full_payment = 0;
-                        $user_id_customer = get_post_meta(get_the_id(), '_customer_user', true);
-                        //echo 'USER ID '.$user_id;
-
-                        $i = 0;
-                        $atributes = get_post_meta(1, 'attributes_array', true);
-                        if (!$order) {
-                            continue;
-                        }
-                        $items = $order->get_items();
-
-                        $nr_code_prod = array();
-                        foreach ($items as $item_id => $item_data) {
-                            $i++;
-                            // $product = $item_data->get_product();
-                            $product_id = $item_data['product_id'];
-
-                            $nr_g = get_post_meta($product_id, 'counter_g', true);
-                            $nr_t = get_post_meta($product_id, 'counter_t', true);
-                            $nr_b = get_post_meta($product_id, 'counter_b', true);
-                            $nr_c = get_post_meta($product_id, 'counter_c', true);
-
-                            if (!empty($nr_code_prod)) {
-                                if ($nr_code_prod['g'] < $nr_g) {
-                                    $nr_code_prod['g'] = $nr_g;
-                                }
-                                if ($nr_code_prod['t'] < $nr_t) {
-                                    $nr_code_prod['t'] = $nr_t;
-                                }
-                                if ($nr_code_prod['b'] < $nr_b) {
-                                    $nr_code_prod['b'] = $nr_b;
-                                }
-                                if ($nr_code_prod['c'] < $nr_c) {
-                                    $nr_code_prod['c'] = $nr_c;
-                                }
-                            } else {
-                                $nr_code_prod['g'] = $nr_g;
-                                $nr_code_prod['t'] = $nr_t;
-                                $nr_code_prod['b'] = $nr_b;
-                                $nr_code_prod['c'] = $nr_c;
-                            }
-                        }
+                $date_modified = $order ? $order->get_date_modified() : null;
+                ?>
+                <tr<?php echo $row['extra'] ? ' style="background-color: #7bdcb5"' : ''; ?>>
+                    <td>
+                        <?php if ($row['link']) { ?>
+                            <a href="<?php echo esc_url(admin_url('post.php?post=' . (int) $row['link'] . '&action=edit')); ?>"><?php echo esc_html($row['label']); ?></a>
+                        <?php } else { ?>
+                            <?php echo esc_html($row['label']); ?>
+                        <?php } ?>
+                    </td>
+                    <td><?php echo $order ? esc_html(get_post_meta($order->get_id(), 'cart_name', true)) : ''; ?></td>
+                    <td><?php echo $date_modified ? esc_html($date_modified->date('Y-m-d H:i:s')) : ''; ?></td>
+                    <td><?php echo $order ? esc_html($order->get_status()) : ''; ?></td>
+                    <td><?php echo $order ? number_format($totals['sqm'], 2) : ''; ?></td>
+                    <td><?php echo $row['csv_sqm'] !== null ? esc_html($row['csv_sqm']) : ''; ?></td>
+                    <td>
+                        <?php echo esc_html($row['csv_cartons']); ?>
+                    </td>
+                    <td class="csv-diff-sum <?php echo $diff_class; ?>"><?php
+                        echo $diff_sqm !== null && $order ? number_format($diff_sqm, 2) : '';
                         ?>
-                        <tr>
-                            <td>
-                                <a href="/wp-admin/post.php?post=<?php echo $order_id; ?>&action=edit">
-                                    <?php if (get_post_type($order_id) == 'order_repair') { ?>
-                                    LFR<?php echo $order->get_order_number(); ?></a>
-                                <?php }
-                                else { ?>
-                                    LF0<?php echo $order->get_order_number(); ?></a>
-                                <?php } ?>
-                                <!-- LF0<?php echo $order->get_order_number(); ?></a> -->
-                            </td>
-                            <td><?php echo get_post_meta($order->get_id(), 'cart_name', true); ?></td>
-                            <td><?php echo $order->get_date_modified()->date('Y-m-d H:i:s'); ?></td>
-                            <td><?php echo $order->get_status(); ?></td>
-                            <td><?php $sqm_total = 0;
-                                foreach ($items as $item_id => $item_data) {
-                                    $product_id = $item_data['product_id'];
-                                    $property_total = floatval(get_post_meta($product_id, 'property_total', true));
-                                    $sqm_total = $sqm_total + $property_total * $item_data['quantity'];
-                                }
-                                echo number_format($sqm_total, 2);
-
-                                $diff_sqm = floatval($sqm_total) - floatval($csv_orders_array_repair[$order->get_id()]);
-
-                                $diff_class = '';
-                                if ($diff_sqm < 0) {
-                                    $diff_class = 'negative';
-                                } elseif ($diff_sqm > 0) {
-                                    $diff_class = 'positive';
-                                } else {
-                                    $diff_class = 'neutral';
-                                } ?>
-                            </td>
-                            <td><?php echo $csv_orders_array_repair[$order->get_id()]; ?></td>
-                            <td>
-                                <?php echo $csv_orders_array_cartons_repair[$order->get_id()]; ?>
-                            </td>
-                            <td class="csv-diff-sum <?php echo $diff_class; ?>"><?php
-                                echo number_format($diff_sqm, 2);
-                                ?>
-                            </td>
-                            <td>
-                                $<?php $sum_total = 0;
-                                foreach ($items as $item_id => $item_data) {
-                                    $product_id = $item_data['product_id'];
-                                    $qty = $item_data['quantity'];
-                                    $dolar_price = floatval(get_post_meta($product_id, 'dolar_price', true));
-
-                                    $sum_total = $sum_total + $dolar_price * $qty;
-                                }
-                                $sum_dolar_conatainer = $sum_dolar_conatainer + $sum_total;
-                                echo number_format($sum_total, 2); ?>
-                            </td>
-                            <?php if (!current_user_can('china_admin')) { ?>
-                                <td>
-                                    £<?php echo number_format($order->get_subtotal(), 2); ?></td>
-                                <?php
-                            }
-                            $sum_conatainer = $sum_conatainer + $order->get_subtotal();
-                            ?>
-                        </tr>
-
-                        <?php
-
-                    } else {
-                        $order = wc_get_order($order_id);
-                        // $order_data = $order->get_data();
-                        if (!empty($csv_orders_array) && !array_key_exists($order_id, $csv_orders_array)) {
-                            $csv_matrix_orders[$order_id] = '0';
-                        }
-
-                    }
-
-                }
-
-                /*
-                  * Show orders extra from csv
-                  */
-
-                $csv_matrix_orders_plus = array();
-                //  print_r($csv_orders_array);
-                foreach ($csv_orders_array as $order => $val) {
-
-                    $order_number = get_post_meta($order, '_order_number', true);
-                    if (!empty($csv_orders_array) && !in_array($order, $container_orders)) {
-                        if ($order != 0 || !empty($order)) {
-                            $csv_matrix_orders_plus[$order] = '0';
-                            // ordere adaugate de chinezi in plus fata de cele selectate in matrix
-                            // echo '<br> CSV order not found in container ' . $order . ' - LF0' . $order_number;
-                        }
-                    }
-                }
-
-                foreach ($csv_orders_array_repair as $order => $val) {
-
-                    global $wpdb;
-                    $results = $wpdb->get_results("select post_id from $wpdb->postmeta where meta_key = 'order-id-original' AND meta_value = $order", ARRAY_A);
-                    $repairs_array = array();
-                    if ($results) {
-                        foreach ($results as $repair) {
-                            $order_id = $repair['post_id'];
-                            $repairs_array[] = $order_id;
-                        }
-                        $same_ids = array_intersect($repairs_array, $container_orders);
-                        if (empty($same_ids)) {
-                            $order_number = get_post_meta($order, '_order_number', true);
-                            if (!empty($csv_orders_array) && !in_array($order_id, $container_orders)) {
-                                $csv_matrix_orders_plus[$order] = '0';
-                                echo '<br> CSV order R not found in container ' . $order . ' - LFR' . $order_number . ' ';
-                            }
-                        }
-
-                        //print_r($results);
-                    } else {
-                        $order_number = get_post_meta($order, '_order_number', true);
-                        if (!empty($csv_orders_array) && !in_array($order, $container_orders)) {
-                            if ($order != 0 || !empty($order)) {
-                                $csv_matrix_orders_plus[$order] = '0';
-                                // echo '<br> CSV order not found in container ' . $order . ' - LF0' . $order_number;
-                            }
-                        }
-                    }
-
-                }
-
-                // print_r($csv_matrix_orders_plus);
-                foreach ($csv_matrix_orders_plus as $order => $val) {
-
-                    global $wpdb;
-                    $results = $wpdb->get_results("select post_id from $wpdb->postmeta where meta_key = 'order-id-original' AND meta_value = $order", ARRAY_A);
-
-                    $order = wc_get_order($order);
-                    // $order_data = $order->get_data();
-                    $full_payment = 0;
-                    //echo 'USER ID '.$user_id;
-
-                    $i = 0;
-                    $atributes = get_post_meta(1, 'attributes_array', true);
-                    if (!$order) {
-                        continue;
-                    }
-                    $items = $order->get_items();
-
-                    $nr_code_prod = array();
-                    foreach ($items as $item_id => $item_data) {
-                        $i++;
-                        // $product = $item_data->get_product();
-                        $product_id = $item_data['product_id'];
-
-                        $nr_g = get_post_meta($product_id, 'counter_g', true);
-                        $nr_t = get_post_meta($product_id, 'counter_t', true);
-                        $nr_b = get_post_meta($product_id, 'counter_b', true);
-                        $nr_c = get_post_meta($product_id, 'counter_c', true);
-
-                        if (!empty($nr_code_prod)) {
-                            if ($nr_code_prod['g'] < $nr_g) {
-                                $nr_code_prod['g'] = $nr_g;
-                            }
-                            if ($nr_code_prod['t'] < $nr_t) {
-                                $nr_code_prod['t'] = $nr_t;
-                            }
-                            if ($nr_code_prod['b'] < $nr_b) {
-                                $nr_code_prod['b'] = $nr_b;
-                            }
-                            if ($nr_code_prod['c'] < $nr_c) {
-                                $nr_code_prod['c'] = $nr_c;
-                            }
-                        } else {
-                            $nr_code_prod['g'] = $nr_g;
-                            $nr_code_prod['t'] = $nr_t;
-                            $nr_code_prod['b'] = $nr_b;
-                            $nr_code_prod['c'] = $nr_c;
-                        }
-                    }
-                    ?>
-                    <tr style="background-color: #7bdcb5">
+                    </td>
+                    <td>
+                        $<?php echo number_format($totals['usd'], 2); ?>
+                    </td>
+                    <?php if (!current_user_can('china_admin')) { ?>
                         <td>
-                            <a href="/wp-admin/post.php?post=<?php echo $order_id; ?>&action=edit">
-                                <?php if (!empty($results)) { ?>
-                                LFR<?php echo $order->get_order_number(); ?></a>
-                            <?php }
-                            else { ?>
-                                LF0<?php echo $order->get_order_number(); ?></a>
-                            <?php } ?>
-                            <!-- LF0<?php echo $order->get_order_number(); ?></a> -->
-                        </td>
-                        <td><?php echo get_post_meta($order->get_id(), 'cart_name', true); ?></td>
-                        <td><?php echo $order->get_date_modified()->date('Y-m-d H:i:s'); ?></td>
-                        <td><?php echo $order->get_status(); ?></td>
-                        <td><?php $sqm_total = 0;
-                            foreach ($items as $item_id => $item_data) {
-                                $product_id = $item_data['product_id'];
-                                $property_total = floatval(get_post_meta($product_id, 'property_total', true));
-                                $sqm_total = $sqm_total + $property_total * $item_data['quantity'];
-                            }
-                            echo number_format($sqm_total, 2);
-
-                            $diff_sqm = floatval($sqm_total) - floatval($csv_orders_array[$order->get_id()]);
-
-                            $diff_class = '';
-                            if ($diff_sqm < 0) {
-                                $diff_class = 'negative';
-                            } elseif ($diff_sqm > 0) {
-                                $diff_class = 'positive';
-                            } else {
-                                $diff_class = 'neutral';
-                            } ?>
-                        </td>
-                        <td><?php echo $csv_orders_array[$order->get_id()]; ?></td>
-                        <td><?php echo $csv_orders_array_cartons[$order->get_id()]; ?></td>
-                        <td class="csv-diff-sum <?php echo $diff_class; ?>"><?php
-                            echo number_format($diff_sqm, 2);
-                            ?>
-                        </td>
-                        <td>
-                            $<?php $sum_total = 0;
-                            foreach ($items as $item_id => $item_data) {
-                                $product_id = $item_data['product_id'];
-                                $qty = $item_data['quantity'];
-                                $dolar_price = floatval(get_post_meta($product_id, 'dolar_price', true));
-
-                                $sum_total = $sum_total + $dolar_price * $qty;
-                            }
-                            $sum_dolar_conatainer = $sum_dolar_conatainer + $sum_total;
-                            echo number_format($sum_total, 2); ?>
-                        </td>
-                        <?php if (!current_user_can('china_admin')) { ?>
-                            <td>
-                                £<?php echo number_format($order->get_subtotal(), 2); ?></td>
-                            <?php
-                        }
-                        $sum_conatainer = $sum_conatainer + $order->get_subtotal();
-                        ?>
-                    </tr>
-
-                    <?php
-
-                }
-
-            } ?>
+                            £<?php echo number_format($totals['gbp'], 2); ?></td>
+                    <?php } ?>
+                </tr>
+                <?php
+            }
+            ?>
 
             </tbody>
             <tfoot style="background-color:yellow;">

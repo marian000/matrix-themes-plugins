@@ -33,9 +33,19 @@ $frames = 0;
 $order_name = '';
 $order_id = 0;
 $type_repair = false;
+// running totals per order (and per LF / LFR), so an order that appears in two separate blocks of the
+// file is added up instead of the second block replacing the first
+$csv_running = array();
+$current_block = null;   // 'O' / 'R' + order ID of the block being read
+$skip_block = false;     // first column without "LF" (e.g. a TOTAL line): not an order
 
 if ($is_reset) {
     delete_post_meta($container_id, 'csv_upload_path');
+    // the figures read from the old file go too, otherwise Container Orders and the delivery pages keep showing them
+    foreach (array('csv_orders_array', 'csv_orders_array_cartons', 'csv_orders_array_panels', 'csv_orders_array_frames',
+                   'csv_orders_array_repair', 'csv_orders_array_cartons_repair', 'csv_orders_array_panels_repair', 'csv_orders_array_frames_repair') as $csv_meta_key) {
+        delete_post_meta($container_id, $csv_meta_key);
+    }
     wp_send_json_success(array('message' => 'CSV reset.'));
 }
 
@@ -52,13 +62,20 @@ if (($handle = fopen($csv_path, "r")) === FALSE) {
 // ------------------------------------------
 // cand idenifica prima coloana cu denumire plina calculeaza sqm_order = sqm_order + data[4]
 // ------------------------------------------
-while (($data = fgetcsv($handle, 1000, ",", '"', '\\')) !== FALSE) {
-    if ($row != 0) {
+$columns = 0;
+// no escape character (RFC 4180, quotes are doubled): with '\\' a name ending in \ or \" (WordPress-slashed
+// text such as O\'Neill or 5\" comes through in the factory files) swallowed the next rows into the name
+while (($data = fgetcsv($handle, 0, ",", '"', '')) !== FALSE) {
+    if ($row == 0) {
+        $columns = count($data);
+    } else {
         // linie goala (de obicei ultima linie din fisier): nu are date de citit
         if ($data === array(null)) {
             $row++;
             continue;
         }
+        // a comma in the order name without quotes around it splits the name into two cells
+        $data = matrix_csv_container_join_name($data, $columns, 4);
         $data = array_pad($data, 8, '');
 
         // ------------------------------------------
@@ -71,38 +88,32 @@ while (($data = fgetcsv($handle, 1000, ",", '"', '\\')) !== FALSE) {
 
             if ($data[0] != '') {
                 $order_name = $data[0];
-                // ------------------------------------------
-                // get order id from database
-                // with php explode function get order number by order reference meta_key (LF03530-PAUL RYAN-Castlecomer Blinds Factory Lt)
-                // ------------------------------------------
-                $pieces = explode("LF", $order_name);
-                $order_ref = isset($pieces[1]) ? $pieces[1] : '';
-                $type_repair = false;
-
-                if (substr($order_ref, 0, 1) === 'R') {
-                    $pieces = explode("R", $order_ref);
-                    $order_ref = $pieces[1];
-                    $type_repair = true;
-                } elseif (substr($order_ref, 0, 1) === '0') {
-                    $order_ref = substr($order_ref, 1);
-                    $type_repair = false;
+                $skip_block = (strpos($order_name, 'LF') === false);
+                if ($skip_block) {
+                    $current_block = null;
+                    $row++;
+                    continue;
                 }
-
-                $pieces = explode("-", $order_ref);
-                $customer_order = $pieces[0];
-
-                if (strpos($customer_order, ' ') !== false) {
-                    $piecess = explode(" ", $customer_order);
-                    $customer_order = $piecess[0];
-                }
+                // ------------------------------------------
+                // order number from the name (LF03530-PAUL RYAN-Castlecomer Blinds Factory Lt, LFR24727 Neil*...)
+                // ------------------------------------------
+                list($customer_order, $type_repair) = matrix_csv_container_parse_name($order_name);
 
                 $order_id = matrix_csv_container_order_id($customer_order);
 
-                // calculate total cartoons
-                $sqm_order = $row_sqm;
-                $cartons = $row_frames + $row_panels;
-                $panels = $row_panels;
-                $frames = $row_frames;
+                // calculate total cartoons; an order that appears again after other orders continues its
+                // earlier totals, the same name repeated right away (e.g. a subtotal line) restarts them as before
+                // an order not found on the site has no ID: its name tells the blocks apart
+                $block_key = ($type_repair ? 'R' : 'O') . ($order_id === '' ? '#' . $order_name : $order_id);
+                $running = ($block_key !== $current_block) ? ($csv_running[$type_repair ? 'R' : 'O'][$order_id] ?? array(0, 0, 0, 0)) : array(0, 0, 0, 0);
+                $current_block = $block_key;
+                $sqm_order = $running[0] + $row_sqm;
+                $cartons = $running[1] + $row_frames + $row_panels;
+                $panels = $running[2] + $row_panels;
+                $frames = $running[3] + $row_frames;
+            } elseif ($skip_block) {
+                $row++;
+                continue;
             } else {
                 $sqm_order = $sqm_order + $row_sqm;
                 // calculate total cartoons
@@ -111,13 +122,16 @@ while (($data = fgetcsv($handle, 1000, ",", '"', '\\')) !== FALSE) {
                 $frames = $frames + $row_frames;
             }
 
+            $csv_running[$type_repair ? 'R' : 'O'][$order_id] = array($sqm_order, $cartons, $panels, $frames);
+
+            // no thousands separator: "1,234.50" read back with floatval() is 1
             if ($type_repair) {
-                $csv_orders_array_repair[$order_id] = number_format($sqm_order, 2);
+                $csv_orders_array_repair[$order_id] = number_format($sqm_order, 2, '.', '');
                 $csv_orders_array_cartons_repair[$order_id] = $cartons;
                 $csv_orders_array_panels_repair[$order_id] = $panels;
                 $csv_orders_array_frames_repair[$order_id] = $frames;
             } else {
-                $csv_orders_array[$order_id] = number_format($sqm_order, 2);
+                $csv_orders_array[$order_id] = number_format($sqm_order, 2, '.', '');
                 $csv_orders_array_cartons[$order_id] = $cartons;
                 $csv_orders_array_panels[$order_id] = $panels;
                 $csv_orders_array_frames[$order_id] = $frames;

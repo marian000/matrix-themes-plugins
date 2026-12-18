@@ -43,10 +43,17 @@ if (($handle = fopen($csv_path, "r")) === FALSE) {
     wp_send_json_error(array('message' => 'The CSV file could not be opened.'), 500);
 }
 
-while (($data = fgetcsv($handle, 1000, ",", '"', '\\')) !== FALSE) {
-    if ($row != 0) {
+$columns = 0;
+// no escape character (RFC 4180, quotes are doubled): with '\\' a name ending in \ or \" (WordPress-slashed
+// text such as O\'Neill or 5\" comes through in the factory files) swallowed the next rows into the name
+while (($data = fgetcsv($handle, 0, ",", '"', '')) !== FALSE) {
+    if ($row == 0) {
+        $columns = count($data);
+    } else {
         // linie goala: array_pad() o face rand de continuare cu suma 0, exact ca pe PHP 7
         // (scrie cheia '' = 0; daca ar fi sarita, cheia '' ar pastra suma ultimei batten)
+        // a comma in the order name without quotes around it splits the name into two cells
+        $data = matrix_csv_container_join_name($data, $columns, 10);
         $data = array_pad($data, 12, '');
 
         // ------------------------------------------
@@ -59,30 +66,9 @@ while (($data = fgetcsv($handle, 1000, ",", '"', '\\')) !== FALSE) {
                 $i = 0;
                 $order_name = $data[0];
                 // ------------------------------------------
-                // get order id from database
-                // with php explode function get order number by order reference meta_key (LF03530-PAUL RYAN-Castlecomer Blinds Factory Lt)
+                // order number from the name (LF03530-PAUL RYAN-Castlecomer Blinds Factory Lt, LFR24727 Neil*...)
                 // ------------------------------------------
-                $pieces = explode("LF", $order_name);
-                $order_ref = isset($pieces[1]) ? $pieces[1] : '';
-
-                $type_repair = false;
-
-                if (substr($order_ref, 0, 1) === 'R') {
-                    $pieces = explode("R", $order_ref);
-                    $order_ref = $pieces[1];
-                    $type_repair = true;
-                } elseif (substr($order_ref, 0, 1) === '0') {
-                    $order_ref = substr($order_ref, 1);
-                    $type_repair = false;
-                }
-
-                $pieces = explode("-", $order_ref);
-                $customer_order = $pieces[0];
-
-                if (strpos($customer_order, ' ') !== false) {
-                    $piecess = explode(" ", $customer_order);
-                    $customer_order = $piecess[0];
-                }
+                list($customer_order, $type_repair) = matrix_csv_container_parse_name($order_name);
 
                 $order_id = matrix_csv_container_order_id($customer_order);
             }

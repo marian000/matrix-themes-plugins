@@ -80,6 +80,59 @@ function matrix_csv_container_number($value)
 }
 
 /**
+ * Puts back together an order name that was split by a comma not enclosed in quotes
+ * ("LF026072 49 Cedar Ave, EN3*CSAB Limited" written without quotes reads as two cells and moves
+ * every number one column to the right). Only the first column holds free text, so the extra cells
+ * belong to it, as long as the columns then hold what they should: text in the material column and a
+ * number (or nothing) in the number column. Otherwise the extra cells are taken to be empty columns
+ * at the end of the row and the row is left as it is.
+ *
+ * @param array $data        Row from fgetcsv().
+ * @param int   $columns     Number of columns in the header row.
+ * @param int   $numeric_col A column that holds a number or nothing (sqm, amount).
+ * @param int   $text_col    A column that always holds text (material).
+ * @return array The row, with the extra cells joined into column 0 when they came from the name.
+ */
+function matrix_csv_container_join_name($data, $columns, $numeric_col, $text_col = 2)
+{
+	$extra = count($data) - $columns;
+	if ($columns < 1 || $extra < 1 || (string) $data[0] === '') {
+		return $data;
+	}
+	// only empty cells past the header (a trailing comma): padding, not part of the name
+	if (trim(implode('', array_slice($data, $columns))) === '') {
+		return $data;
+	}
+
+	$joined = array_merge(
+		array(implode(',', array_slice($data, 0, $extra + 1))),
+		array_slice($data, $extra + 1)
+	);
+	$number = str_replace(array(',', ' '), '', trim((string) ($joined[$numeric_col] ?? '')));
+	$text = trim((string) ($joined[$text_col] ?? ''));
+
+	$looks_right = ($number === '' || is_numeric($number)) && $text !== '' && !is_numeric($text);
+	return $looks_right ? $joined : $data;
+}
+
+/**
+ * Order number and type from the first CSV column ("LF026016 28 Walton Rd*Mercia Blinds" gives
+ * 026016, "LFR24727 Neil O'Sullivan*Lifetime Shutters" gives 24727 and repair). The digits after
+ * LF / LFR are taken whatever follows them (space, *, -, /, comma), so a name with no space after
+ * the number is still found.
+ *
+ * @param string $order_name First column of the row.
+ * @return array array(order number digits or '', is repair).
+ */
+function matrix_csv_container_parse_name($order_name)
+{
+	if (preg_match('/^\s*LF(R?)\s*(\d+)/', (string) $order_name, $m) || preg_match('/LF(R?)\s*(\d+)/', (string) $order_name, $m)) {
+		return array($m[2], $m[1] === 'R');
+	}
+	return array('', strpos(ltrim((string) $order_name), 'LFR') === 0);
+}
+
+/**
  * WooCommerce order post ID for an order number read from the CSV (LF026016 gives 26016).
  *
  * @param string $customer_order Order number.

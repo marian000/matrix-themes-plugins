@@ -167,13 +167,14 @@ $van_orders_dealers = get_post_meta($id_selected_container, $van_select . '_orde
 
                 if (get_post_type($order_id) == 'order_repair') {
                     $order_original = get_post_meta($order_id, 'order-id-original', true);
-                    $cartons = $csv_orders_array_cartons_repair[$order_original];
-                    $panels = $csv_orders_array_panels_repair[$order_original];
-                    $frames = $csv_orders_array_frames_repair[$order_original];
+                    // no packing list read (or Reset): the metas are '' and the order is not in them
+                    $cartons = floatval(is_array($csv_orders_array_cartons_repair) ? ($csv_orders_array_cartons_repair[$order_original] ?? 0) : 0);
+                    $panels = floatval(is_array($csv_orders_array_panels_repair) ? ($csv_orders_array_panels_repair[$order_original] ?? 0) : 0);
+                    $frames = floatval(is_array($csv_orders_array_frames_repair) ? ($csv_orders_array_frames_repair[$order_original] ?? 0) : 0);
                 } else {
-                    $cartons = $csv_orders_array_cartons[$order_id];
-                    $panels = $csv_orders_array_panels[$order_id];
-                    $frames = $csv_orders_array_frames[$order_id];
+                    $cartons = floatval(is_array($csv_orders_array_cartons) ? ($csv_orders_array_cartons[$order_id] ?? 0) : 0);
+                    $panels = floatval(is_array($csv_orders_array_panels) ? ($csv_orders_array_panels[$order_id] ?? 0) : 0);
+                    $frames = floatval(is_array($csv_orders_array_frames) ? ($csv_orders_array_frames[$order_id] ?? 0) : 0);
                 }
 
                 $total_cartons = $total_cartons + $cartons;

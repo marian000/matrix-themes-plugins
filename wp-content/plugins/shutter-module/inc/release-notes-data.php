@@ -32,6 +32,61 @@ if ( ! function_exists( 'shutter_release_notes_data' ) ) {
 		return array(
 			array(
 				'date'    => '2026-12-18',
+				'title'   => 'Container screen and invoice check',
+				'summary' => 'The container screen has a new layout with a summary at the top, the order and price checks against the packing list and the invoice give the right figures, and Containers Info shows totals with VAT and explains how they compare with the container screen.',
+				'items'   => array(
+					array(
+						'type' => 'change',
+						'text' => 'The container screen has a new layout. A summary at the top shows the orders, repairs, SQM against the packing list, the $ and £ totals and the invoice check (full payment against the invoice, with the difference). The tables keep their header and totals in view while you scroll, amounts are written as $1,234.50, and differences stay green when the site is above the file and red when it is below.',
+					),
+					array(
+						'type' => 'change',
+						'text' => 'In Container Orders Prices the items of each order are grouped under one header with the order total, invoice total and difference; click it to open or close the order. Orders with a difference over $1 or missing from the invoice open by default. You can filter (with differences, over $1, not in the invoice, not in the container) and search. Container Orders can be filtered by SQM differences, status and orders not in the container.',
+					),
+					array(
+						'type' => 'change',
+						'text' => 'The side boxes of the container screen are clearer: the packing list and invoice boxes show the file and whether it was read, Reset asks for confirmation, the container\'s orders are links, and changing the status of many orders asks for confirmation first.',
+					),
+					array(
+						'type' => 'fix',
+						'text' => 'Container Orders: a repair counted the whole original order (all its SQM, $ and £). It now counts only the repaired items. Awnings showed 0 m² and $0 and now show their real figures, and POS items are no longer added to SQM and $.',
+					),
+					array(
+						'type' => 'fix',
+						'text' => 'Reading the packing list: an order listed twice in the file kept only its second part, an SQM of 1,000 or more was read as 1, and a comma or special character in an order name could move the figures into the wrong columns without any message. All fixed; order numbers not found on the site are now shown on their own row.',
+					),
+					array(
+						'type' => 'fix',
+						'text' => 'Reading the invoice: lines without an item number (hinges, extra louvres, motors, top boards, custom colour) overwrote each other, so only the last one was kept and a batten could be counted twice; the sections of an Individual Bay kept only the last one. Every line is now counted once. For Container-290 the invoice total is now $58,510.65, the sum of the file, instead of $58,629.64. Press Read invoice again on a container read before today to get the exact figures.',
+					),
+					array(
+						'type' => 'change',
+						'text' => 'Container Orders Prices matches each item with its invoice line by its item number, so an item missing from the invoice no longer shifts the lines of the items after it. Every item is now shown, even before the invoice is read. With the invoice read, an item that is not on it is shown crossed out and not counted (an order split over two containers), and invoice lines with no item on the site, such as hinges or extra louvres, are shown on their own.',
+					),
+					array(
+						'type' => 'change',
+						'text' => 'Container Orders Prices no longer estimates a USD price at today\'s rates for an item without a saved one: it shows "No USD price" and marks the order total as incomplete. Awnings, POS items and repairs follow the same rules as Container Orders, and a repair whose original order was deleted, or an invoice order number not found on the site, is now shown as a row instead of disappearing.',
+					),
+					array(
+						'type' => 'fix',
+						'text' => 'Container Orders Prices totals: the Lifetime and customer totals saved on the container counted each order several times, repairs without warranty showed $0, and Other Colour items were not shown. All fixed. A cart name containing code could also run in the browser of an admin opening the container; it is now shown as plain text.',
+					),
+					array(
+						'type' => 'fix',
+						'text' => 'Reset on the invoice and packing list boxes now also removes the figures read from the old file, so Container Orders Prices, Containers Info and the containers list no longer show them.',
+					),
+					array(
+						'type' => 'new',
+						'text' => 'Containers Info has a new "Order totals with VAT" card: for dealers, Lifetime Shutters and the whole container, the total excluding VAT, the VAT and the total including VAT, as charged on the orders (20% for a UK or Ireland delivery address). Repairs are not included.',
+					),
+					array(
+						'type' => 'new',
+						'text' => 'Containers Info has a new "Compared with the container page" card that puts its £ figures next to the Total £ of the container screen, line by line. The orders are the same on both pages; Containers Info adds local delivery, while the container screen adds the value of the repaired items and the packing list orders that are not in the container.',
+					),
+				),
+			),
+			array(
+				'date'    => '2026-12-18',
 				'title'   => 'Faster pages and old files removed',
 				'summary' => 'The product forms open faster, every page does less work in the background, dealer contact details on the map are protected, Silk White is available on more forms, the Tickets list shows company names, buildout is priced the same way everywhere, and unused old files are gone.',
 				'items'   => array(

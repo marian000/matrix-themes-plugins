@@ -50,6 +50,13 @@ All notable changes to the Shutter Module plugin are documented here.
   - `css/application.css` uses them for Select2 boxes, but they were never in the plugin. Added the Select2 3.x images
     as shipped with WooCommerce.
 
+### Changed
+
+- **Release notes** (`inc/release-notes-data.php`): new 2026-12-18 entry, "Container screen and invoice check", for
+  the theme's container work of the same day (container screen layout, Container Orders and Container Orders
+  Prices fixes, invoice reading, Containers Info VAT and comparison cards). Theme details in the changelog section of
+  `storefront-child/readme.txt`.
+
 ---
 
 ## [2026-12-05]

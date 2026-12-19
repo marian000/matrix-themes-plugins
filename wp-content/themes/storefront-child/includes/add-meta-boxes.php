@@ -157,31 +157,59 @@ function wpdocs_items_dolar_price_callback($post)
 }
 
 
+/**
+ * Container select for an order or a repair: the latest 15 containers, plus the current one when it is older.
+ * Without it the select stays on "Select container" and saving the post takes it out of its container.
+ *
+ * @param string $name    Field name read by the save_post handler.
+ * @param int    $post_id Order or repair post ID.
+ */
+function matrix_container_select($name, $post_id)
+{
+	$container_ids = get_posts(array(
+		'post_type' => 'container',
+		'posts_per_page' => 15,
+		'fields' => 'ids',
+	));
+
+	$has_post = function ($container_id) use ($post_id) {
+		$container_orders = get_post_meta($container_id, 'container_orders', true);
+		return is_array($container_orders) && in_array($post_id, $container_orders);
+	};
+
+	// container_id counts only when that container lists the post, so a stale value never adds it back on save
+	$current = absint(get_post_meta($post_id, 'container_id', true));
+	if (!$current || get_post_type($current) !== 'container' || !$has_post($current)) {
+		$current = 0;
+		foreach ($container_ids as $container_id) {
+			if ($has_post($container_id)) {
+				$current = $container_id;
+				break;
+			}
+		}
+	}
+	if ($current && !in_array($current, $container_ids)) {
+		$container_ids[] = $current;
+	}
+
+	if (!$container_ids) {
+		return;
+	}
+
+	echo '<select name="' . esc_attr($name) . '"><option value="">Select container</option>';
+	foreach ($container_ids as $container_id) {
+		$status = get_post_status($container_id);
+		$label = get_the_title($container_id) . ($status === 'publish' ? '' : ' (' . $status . ')');
+		echo '<option value="' . (int) $container_id . '"' . selected($container_id, $current, false) . '>' . esc_html($label) . '</option>';
+	}
+	echo '</select>';
+}
+
+
 function wpdocs_repair_order_container_callback($meta_id)
 {
 
-	$order_id = get_the_id();
-
-	$rand_posts = get_posts(array(
-		'post_type' => 'container',
-		'posts_per_page' => 15,
-	));
-	if ($rand_posts) {
-		echo '	<select name="container-repair">
-		<option value="" >Select container</option>
-	';
-		foreach ($rand_posts as $post) :
-			setup_postdata($post);
-			$container_orders = get_post_meta($post->ID, 'container_orders', true);
-			if (in_array($order_id, $container_orders)) {
-				echo '<option value="' . $post->ID . '" selected >' . get_the_title($post->ID) . '</option>';
-			} else {
-				echo '<option value="' . $post->ID . '">' . get_the_title($post->ID) . '</option>';
-			}
-		endforeach;
-		echo '</select>';
-		wp_reset_postdata();
-	}
+	matrix_container_select('container-repair', get_the_id());
 }
 
 
@@ -421,28 +449,7 @@ function change_order_ref_menu_meta_box($meta_id)
 function containers_render_menu_meta_box($meta_id)
 {
 
-	$order_id = get_the_id();
-
-	$rand_posts = get_posts(array(
-		'post_type' => 'container',
-		'posts_per_page' => 15,
-	));
-	if ($rand_posts) {
-		echo '	<select name="container">
-		<option value="" >Select container</option>
-	';
-		foreach ($rand_posts as $post) :
-			setup_postdata($post);
-			$container_orders = get_post_meta($post->ID, 'container_orders', true);
-			if (in_array($order_id, $container_orders)) {
-				echo '<option value="' . $post->ID . '" selected >' . get_the_title($post->ID) . '</option>';
-			} else {
-				echo '<option value="' . $post->ID . '">' . get_the_title($post->ID) . '</option>';
-			}
-		endforeach;
-		echo '</select>';
-		wp_reset_postdata();
-	}
+	matrix_container_select('container', get_the_id());
 }
 
 

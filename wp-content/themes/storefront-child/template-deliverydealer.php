@@ -164,14 +164,19 @@ get_header();
 										if (get_post_type($order_id) === 'order_repair') {
 											$repair_id = $order_id;
 											$order_id = get_post_meta($order_id, 'order-id-original', true);
-
 											$order = wc_get_order($order_id);
-											$order_data = $order->get_data();
 										} elseif (get_post_type($order_id) === 'shop_order') {
 											$repair_id = '';
 											$order = wc_get_order($order_id);
-											$order_data = $order->get_data();
+										} else {
+											$order = false;
 										}
+
+										// deleted order or an ID that is not an order: never reuse the order of the row before
+										if (!$order) {
+											continue;
+										}
+										$order_data = $order->get_data();
 
 										$user_id_customer = get_post_meta($order->get_id(), '_customer_user', true);
 

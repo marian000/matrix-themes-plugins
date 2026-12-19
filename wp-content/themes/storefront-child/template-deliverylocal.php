@@ -132,12 +132,16 @@ arsort($container_orders);
                     if ( get_post_type( $order_id ) == 'order_repair' ) {
                         $order_original = get_post_meta($order_id,'order-id-original',true);
                         $order = wc_get_order($order_original);
-                        $order_data = $order->get_data();
                     }
                     else{
                         $order = wc_get_order($order_id);
-                        $order_data = $order->get_data();
                     }
+
+                    // deleted order or an ID that is not an order
+                    if ( ! $order ) {
+                        continue;
+                    }
+                    $order_data = $order->get_data();
                     // echo '<pre>';
                     // print_r($order_data);
                     // echo '</pre>';

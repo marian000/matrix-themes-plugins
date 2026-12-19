@@ -525,8 +525,8 @@ function average_per_month_train()
     if ($container_orders) {
         // print_r($container_orders);
         foreach ($container_orders as $order_id) {
-            // if csv order is not in matrix then create an array with orders outside matrix
-            if (get_post_type($order_id) != 'order_repair') {
+            // orders only: not repairs, nor IDs left in the list by a revision or a deleted order
+            if (get_post_type($order_id) === 'shop_order') {
                 update_post_meta($order_id, 'average_train', $avgs['avg-train']);
                 update_post_meta($order_id, 'average_truck', $avgs['avg-truck']);
             }

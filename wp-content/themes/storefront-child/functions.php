@@ -438,6 +438,11 @@ add_action('widgets_init', 'multicart_widget_custom');
 
 function deliveries_save_menu_meta_box($post_id)
 {
+	// save_post also runs for the revision of a container, with the same $_POST and $_FILES
+	if (wp_is_post_revision($post_id)) {
+		return;
+	}
+
 //        $list_orders_id = array();
 //        if(isset($_POST['packing_list_ids']) && $_POST['packing_list_ids'] != '' ){
 //            $list_orders_id = explode(",", $_POST['packing_list_ids']);
@@ -628,6 +633,9 @@ add_filter('wp_mail_from_name', 'wpb_sender_name');
 
 function container_save_menu_meta_box($post_id)
 {
+	if (wp_is_post_revision($post_id)) {
+		return;
+	}
 
 	if (!empty($_POST['item_price']) && ($order = wc_get_order($post_id))) {
 		$items = $order->get_items();
@@ -962,6 +970,13 @@ function wc_cart_totals_taxes_total_html_custom()
 
 function order_repair_save_meta($post_id)
 {
+	// save_post runs first for the revision of the repair, with the same $_POST: the revision ID went into
+	// container_orders, and the repair's container and cost were changed before its own save (update_post_meta()
+	// on a revision writes to the parent, get_post_meta() reads the revision)
+	if (wp_is_post_revision($post_id)) {
+		return;
+	}
+
 	if (isset($_POST['container-repair'])) {
 		// if order has a container, find in container_id meta and remove from container meta 'container_orders'
 		$container_id = get_post_meta($post_id, 'container_id', true);

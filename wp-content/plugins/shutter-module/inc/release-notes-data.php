@@ -31,6 +31,33 @@ if ( ! function_exists( 'shutter_release_notes_data' ) ) {
 	function shutter_release_notes_data() {
 		return array(
 			array(
+				'date'    => '2026-12-23',
+				'title'   => 'Sales reports on the dashboard',
+				'summary' => 'The sales report is now on the dashboard and has its own place in the menu.',
+				'items'   => array(
+					array(
+						'type' => 'new',
+						'text' => 'The dashboard has a Reports box with the sales figures, the chart and the total SQM for the last 7 days, this month, last month or the year. Full report opens the complete page. It is shown only to users who have access to the WooCommerce reports.',
+					),
+					array(
+						'type' => 'new',
+						'text' => 'Reports has its own item in the left menu, just above WooCommerce. It opens the same page as WooCommerce > Reports.',
+					),
+					array(
+						'type' => 'new',
+						'text' => 'Users who see the Reports box can choose how many columns the dashboard has, from 1 to 4, in Screen Options at the top right. It starts with one column, and each user\'s choice is saved.',
+					),
+					array(
+						'type' => 'fix',
+						'text' => 'Total SQM for Last 7 days in the reports counted 8 days, one more than the sales next to it. It now covers the same 7 days, so the figure can be lower than before.',
+					),
+					array(
+						'type' => 'change',
+						'text' => 'Payments is no longer in the left menu. The payment settings are still in WooCommerce > Settings > Payments.',
+					),
+				),
+			),
+			array(
 				'date'    => '2026-12-18',
 				'title'   => 'Container prices table fits the screen',
 				'summary' => 'Container Orders Prices shows every order open, its totals without scrolling sideways, and the repairs at the end.',

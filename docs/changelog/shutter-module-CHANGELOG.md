@@ -4,6 +4,13 @@ All notable changes to the Shutter Module plugin are documented here.
 
 ---
 
+## [2026-12-23]
+
+### Changed
+
+- **Release notes** (`inc/release-notes-data.php`): new release "Sales reports on the dashboard" (theme change, see
+  the theme's `readme.txt`).
+
 ## [2026-12-18]
 
 ### Fixed

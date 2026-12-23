@@ -117,6 +117,21 @@ function matrix_theme_sso_enforce_can_initiate()
 }
 
 /**
+ * „Reports” imediat deasupra „WooCommerce” (după ordonarea făcută de WooCommerce, prioritatea 10).
+ */
+add_filter('menu_order', 'matrix_reports_above_woocommerce', 20);
+function matrix_reports_above_woocommerce($menu_order)
+{
+	$reports = 'admin.php?page=wc-reports';
+	if (!is_array($menu_order) || !in_array($reports, $menu_order, true) || !in_array('woocommerce', $menu_order, true)) {
+		return $menu_order;
+	}
+	$menu_order = array_values(array_diff($menu_order, array($reports)));
+	array_splice($menu_order, array_search('woocommerce', $menu_order, true), 0, array($reports));
+	return $menu_order;
+}
+
+/**
  * Adds a submenu page under a custom post type parent.
  */
 add_action('admin_menu', 'matrix_dashboard_menu_control', 700);
@@ -244,6 +259,17 @@ function matrix_dashboard_menu_control()
 		remove_submenu_page('woocommerce-marketing', 'admin.php?page=wc-admin&path=/marketing');
 		//Hide "Marketing → Coupons".
 		remove_submenu_page('woocommerce-marketing', 'edit.php?post_type=shop_coupon');
+	}
+
+	// Fără „Payments” în meniu, pentru toți userii. Setările rămân în WooCommerce → Settings → Payments
+	remove_menu_page('admin.php?page=wc-settings&tab=checkout&from=PAYMENTS_MENU_ITEM');
+
+	// „Reports” ca meniu separat, deasupra „WooCommerce”, doar pentru cine îl are și în submeniu.
+	// Slug-ul e un URL, nu 'wc-reports': altfel s-ar schimba ID-ul ecranului
+	// (woocommerce_page_wc-reports), de care depinde Total SQM.
+	$wc_submenu = isset($GLOBALS['submenu']['woocommerce']) ? $GLOBALS['submenu']['woocommerce'] : array();
+	if (in_array('wc-reports', array_column($wc_submenu, 2), true)) {
+		add_menu_page('Reports', 'Reports', 'view_woocommerce_reports', 'admin.php?page=wc-reports', '', 'dashicons-chart-area', 54.9);
 	}
 
 	/**

@@ -638,10 +638,39 @@ function matrix_add_sqm_to_wc_reports() {
     }
     matrix_sqm_log('on wc-reports screen, building SQM query');
 
-    global $wpdb;
-
     // Get date range from URL parameters
     $range = isset($_GET['range']) ? sanitize_text_field($_GET['range']) : '7day';
+    $total_sqm = number_format(matrix_get_reports_total_sqm($range), 2);
+
+    ?>
+    <script type="text/javascript">
+    jQuery(document).ready(function($) {
+        var sqmHtml = '<li style="border-color: #3498db;">' +
+            '<strong style="font-size: 24px;"><?php echo esc_js($total_sqm); ?> m²</strong>' +
+            '<small>total SQM in this period</small>' +
+            '</li>';
+
+        // Insert after "items purchased" or at the end of the legend
+        var $legend = $('.chart-legend');
+        if ($legend.length) {
+            $legend.append(sqmHtml);
+        }
+    });
+    </script>
+    <?php
+}
+
+/**
+ * Total SQM for a report range, unformatted. Used by the WooCommerce Reports page
+ * and by the dashboard widget, so both show the same figure.
+ *
+ * @param string $range year, last_month, month, custom (dates from the URL) or 7day.
+ * @return float
+ */
+function matrix_get_reports_total_sqm($range)
+{
+    global $wpdb;
+
     $start_date = '';
     $end_date = '';
 
@@ -663,7 +692,8 @@ function matrix_add_sqm_to_wc_reports() {
             $end_date = isset($_GET['end_date']) ? sanitize_text_field($_GET['end_date']) : date('Y-m-d');
             break;
         default: // 7day
-            $start_date = date('Y-m-d', strtotime('-7 days'));
+            // Today and the 6 days before, as WC_Admin_Report::calculate_current_range()
+            $start_date = date('Y-m-d', strtotime('-6 days'));
             $end_date = date('Y-m-d');
     }
 
@@ -696,28 +726,131 @@ function matrix_add_sqm_to_wc_reports() {
     );
 
     $total_sqm = $wpdb->get_var($query);
-    matrix_sqm_log('range=' . $range . ' start=' . $start_date . ' end=' . $end_date . ' total_sqm=' . $total_sqm . ' query=' . preg_replace('/\s+/', ' ', $query));
     if ($wpdb->last_error) {
         matrix_sqm_log('DB ERROR: ' . $wpdb->last_error);
     }
-    $total_sqm = number_format(floatval($total_sqm), 2);
 
+    return floatval($total_sqm);
+}
+
+/**
+ * Whether the current user has WooCommerce > Reports in the menu. Call after admin_menu:
+ * matrix_dashboard_menu_control() removes the item for employe, china_admin etc.
+ */
+function matrix_user_has_wc_reports()
+{
+    global $submenu;
+    $items = isset($submenu['woocommerce']) ? (array) $submenu['woocommerce'] : array();
+    return current_user_can('view_woocommerce_reports') && in_array('wc-reports', array_column($items, 2), true);
+}
+
+/**
+ * Dashboard widget with the WooCommerce "Sales by date" report.
+ */
+add_action('wp_dashboard_setup', 'matrix_register_reports_dashboard_widget', 20);
+function matrix_register_reports_dashboard_widget()
+{
+    if (!function_exists('WC') || !matrix_user_has_wc_reports()) {
+        return;
+    }
+    wp_add_dashboard_widget('matrix_reports_widget', 'Reports', 'matrix_reports_dashboard_widget', null, null, 'normal', 'high');
+
+    // Screen Options > Layout: 1-4 columns, saved per user (screen_layout_dashboard)
+    $screen = get_current_screen();
+    if ($screen) {
+        $screen->add_option('layout_columns', array('max' => 4, 'default' => 1));
+    }
+}
+
+// WooCommerce loads the chart scripts (flot, reports.js) only on the screens in this list
+add_filter('woocommerce_reports_screen_ids', 'matrix_reports_scripts_on_dashboard');
+function matrix_reports_scripts_on_dashboard($screen_ids)
+{
+    if (matrix_user_has_wc_reports()) {
+        $screen_ids[] = 'dashboard';
+    }
+    return $screen_ids;
+}
+
+function matrix_reports_dashboard_widget()
+{
+    include_once WC()->plugin_path() . '/includes/admin/reports/class-wc-admin-report.php';
+    include_once WC()->plugin_path() . '/includes/admin/reports/class-wc-report-sales-by-date.php';
+
+    $ranges = array(
+        '7day'       => 'Last 7 days',
+        'month'      => 'This month',
+        'last_month' => 'Last month',
+        'year'       => 'Year',
+    );
+    $range = isset($_GET['matrix_range']) ? sanitize_key(wp_unslash($_GET['matrix_range'])) : '7day';
+    if (!isset($ranges[$range])) {
+        $range = '7day';
+    }
+
+    $report = new WC_Report_Sales_By_Date();
+    // Same colours as WC_Report_Sales_By_Date::output_report()
+    $report->chart_colours = array(
+        'sales_amount'     => '#b1d4ea',
+        'net_sales_amount' => '#3498db',
+        'average'          => '#b1d4ea',
+        'net_average'      => '#3498db',
+        'order_count'      => '#dbe1e3',
+        'item_count'       => '#ecf0f1',
+        'shipping_amount'  => '#5cc488',
+        'coupon_amount'    => '#f1c40f',
+        'refund_amount'    => '#e74c3c',
+    );
+    $report->calculate_current_range($range);
+    // The legend loads the data that get_main_chart() needs, so it has to come first
+    $legend = $report->get_chart_legend();
+    $legend[] = array(
+        'title' => '<strong>' . esc_html(number_format(matrix_get_reports_total_sqm($range), 2)) . ' m²</strong> total SQM in this period',
+        'color' => '#3498db',
+    );
     ?>
-    <script type="text/javascript">
-    jQuery(document).ready(function($) {
-        var sqmHtml = '<li style="border-color: #3498db;">' +
-            '<strong style="font-size: 24px;"><?php echo esc_js($total_sqm); ?> m²</strong>' +
-            '<small>total SQM in this period</small>' +
-            '</li>';
-
-        // Insert after "items purchased" or at the end of the legend
-        var $legend = $('.chart-legend');
-        if ($legend.length) {
-            $legend.append(sqmHtml);
+    <style>
+        /* Columns chosen in Screen Options. Core sets the widths by window size, hence !important */
+        @media (min-width: 800px) {
+            #dashboard-widgets.columns-1 .postbox-container {width: 100% !important;}
+            #dashboard-widgets.columns-2 .postbox-container {width: 50% !important; float: right !important;}
+            #dashboard-widgets.columns-3 .postbox-container {width: 33.33% !important; float: right !important;}
+            #dashboard-widgets.columns-4 .postbox-container {width: 25% !important; float: left !important;}
+            #dashboard-widgets.columns-2 #postbox-container-1,
+            #dashboard-widgets.columns-3 #postbox-container-1,
+            #dashboard-widgets.columns-3 #postbox-container-2 {float: left !important;}
+            #dashboard-widgets.columns-3 #postbox-container-3 .empty-container,
+            #dashboard-widgets.columns-4 .postbox-container .empty-container {height: 250px !important;}
         }
-    });
-    </script>
+        #dashboard-widgets.columns-1 .empty-container,
+        #dashboard-widgets.columns-2 #postbox-container-3 .empty-container,
+        #dashboard-widgets.columns-2 #postbox-container-4 .empty-container,
+        #dashboard-widgets.columns-3 #postbox-container-4 .empty-container {display: none;}
+        #matrix_reports_widget .mrw-ranges {display: flex; flex-wrap: wrap; gap: 6px 14px; margin: 0 0 12px;}
+        #matrix_reports_widget .mrw-ranges .current {font-weight: 600; color: #1d2327; text-decoration: none;}
+        #matrix_reports_widget .mrw-ranges .mrw-full {margin-left: auto;}
+        #matrix_reports_widget .mrw-legend {display: grid; grid-template-columns: repeat(auto-fill, minmax(140px, 1fr)); gap: 8px; margin: 0 0 14px; padding: 0; list-style: none;}
+        #matrix_reports_widget .mrw-legend li {margin: 0; padding: 6px 8px; border-left: 4px solid; background: #f6f7f7; color: #646970; font-size: 12px; line-height: 1.4;}
+        #matrix_reports_widget .mrw-legend strong {display: block; font-size: 16px; font-weight: 400; color: #1d2327;}
+        #matrix_reports_widget .mrw-legend del {display: block;}
+        #matrix_reports_widget .chart-placeholder {width: 100%; height: 280px;}
+        .chart-tooltip {position: absolute; display: none; padding: 4px 8px; border-radius: 3px; background: #1d2327; color: #fff; font-size: 12px; z-index: 9999;}
+    </style>
+    <div class="mrw-ranges">
+        <?php foreach ($ranges as $key => $label) : ?>
+            <a href="<?php echo esc_url(add_query_arg('matrix_range', $key, admin_url('index.php'))); ?>"<?php echo $key === $range ? ' class="current" aria-current="true"' : ''; ?>><?php echo esc_html($label); ?></a>
+        <?php endforeach; ?>
+        <a class="mrw-full" href="<?php echo esc_url(admin_url('admin.php?page=wc-reports&range=' . $range)); ?>">Full report</a>
+    </div>
+    <ul class="mrw-legend">
+        <?php foreach ($legend as $item) : ?>
+            <li style="border-color: <?php echo esc_attr($item['color']); ?>"<?php if (isset($item['highlight_series'])) : ?> class="highlight_series" data-series="<?php echo esc_attr($item['highlight_series']); ?>"<?php endif; ?>>
+                <?php echo wp_kses_post($item['title']); ?>
+            </li>
+        <?php endforeach; ?>
+    </ul>
     <?php
+    $report->get_main_chart();
 }
 
 
